@@ -705,11 +705,12 @@ void NilanCTS600::abort_macro_(const char *why) {
 void NilanCTS600::start_pending_() {
   const uint32_t now = millis();
   if (this->read_only_ &&
-      (this->pending_power_ >= 0 || this->english_requested_ || this->pending_mode_ >= 0 ||
+      (this->pending_power_ >= 0 || (this->english_requested_ && !this->english_explicit_) || this->pending_mode_ >= 0 ||
        this->pending_thermostat_ >= 0 || this->pending_flow_ >= 0)) {
     ESP_LOGW(TAG, "Read only: dropping requested change (flow/setpoint/mode/power/language)");
     this->pending_power_ = this->pending_mode_ = this->pending_thermostat_ = this->pending_flow_ = -1;
-    this->english_requested_ = false;
+    if (!this->english_explicit_)
+      this->english_requested_ = false;
     this->target_flow_ = this->target_thermostat_ = -1;
   }
   if (this->pending_power_ >= 0) {
@@ -717,6 +718,7 @@ void NilanCTS600::start_pending_() {
     this->pending_power_ = -1;
   } else if (this->english_requested_) {
     this->english_requested_ = false;
+    this->english_explicit_ = false;
     this->macro_english_();
   } else if (this->pending_mode_ >= 0) {
     this->macro_mode_(this->pending_mode_);

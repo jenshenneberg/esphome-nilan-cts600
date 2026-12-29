@@ -257,3 +257,11 @@ interval:
 button:
   - platform: restart
     name: "Restart"
+  # Switches the controller's menu language to English (SPROG -> ENGLISH). Allowed in
+  # read only: it changes no ventilation setting. Not in listen only (never transmits).
+  - platform: template
+    name: "Set menu language to English"
+    icon: mdi:translate
+    entity_category: config
+    on_press:
+      - lambda: id(nilan).request_english();

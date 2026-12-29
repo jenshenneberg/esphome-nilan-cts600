@@ -85,7 +85,12 @@ class NilanCTS600 : public Component, public uart::UARTDevice {
   void power_off();
   void set_t15(float celsius);      // room temperature fed to the controller
   void request_scan() { this->scan_requested_ = true; }
-  void request_english() { this->english_requested_ = true; }
+  // Explicit request (HA button): allowed in read only too, as the menu language
+  // changes no ventilation setting. The automatic force_english one is not.
+  void request_english() {
+    this->english_requested_ = true;
+    this->english_explicit_ = true;
+  }
   void request_setpoint() { this->setpoint_requested_ = true; }  // re-read the setpoint from its edit field
 
   // ---- state ----
@@ -187,6 +192,7 @@ class NilanCTS600 : public Component, public uart::UARTDevice {
   uint32_t t15_interval_{60000};
   uint32_t manual_timeout_{30000};
   bool force_english_{true};
+  bool english_explicit_{false};
   bool listen_only_{false};
   bool read_only_{false};
 #ifdef USE_SENSOR

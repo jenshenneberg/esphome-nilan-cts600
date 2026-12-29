@@ -358,6 +358,10 @@ static int read_only_scenario() {
   run(n, 30000);
   fails += check(sim.flow == 2 && sim.therm == 21 && sim.power, "changes refused");
   fails += check(sim.t15_ad == celsius_to_ad(21.5f), "T15 still sent");
+  n.request_english();  // the HA button: allowed in read only
+  run(n, 30000);
+  fails += check(sim.lang == "ENGLISH" && sim.flow == 2 && sim.therm == 21 && sim.power, "English by button in read only, nothing else changed");
+  fails += check(sim.screen == SimController::TOP, "back at top display after the language change");
   n.set_read_only(false);
   n.set_flow(3);
   run(n, 20000);
