@@ -480,6 +480,13 @@ void NilanCTS600::parse_top_display_() {
 void NilanCTS600::parse_show_data_item_() {
   std::string r0 = trim(this->row_latin1_(0));
   std::string r1 = this->rows_ > 1 ? trim(this->row_latin1_(1)) : "";
+  auto it = this->items_.find(r0);
+  if (it == this->items_.end() || it->second != r1) {
+    if (this->items_.size() < 40 || it != this->items_.end()) {
+      ESP_LOGI(TAG, "Data item '%s': '%s'", latin1_to_utf8(r0).c_str(), latin1_to_utf8(r1).c_str());
+      this->items_[r0] = r1;
+    }
+  }
   if (r0 == "STATUS") {
     this->status_ = r1;
     return;
@@ -523,10 +530,14 @@ float NilanCTS600::flow_value(const std::string &name) const {
 
 std::string NilanCTS600::show_data_summary() const {
   std::string s;
+  if (!this->status_.empty())
+    s += "STATUS=" + this->status_ + " ";
   for (auto &kv : this->temps_)
     s += kv.first + "=" + std::to_string(kv.second) + "\xB0" "C ";
   for (auto &kv : this->flows_)
     s += kv.first + " flow=" + std::to_string(kv.second) + " ";
+  for (auto &kv : this->info_)
+    s += kv.first + "=" + kv.second + " ";
   return latin1_to_utf8(trim(s));
 }
 
@@ -868,8 +879,10 @@ void NilanCTS600::macro_scan_() {
   auto up = this->press_(KEY_UP);
   v.insert(v.end(), std::make_move_iterator(up.begin()), std::make_move_iterator(up.end()));
   v.push_back(this->func_([this]() {
-    if (this->joined_latin1_().rfind("SHOW/DATA", 0) != 0) {
-      ESP_LOGD(TAG, "SHOW DATA menu not found (menu language not English?): '%s'", this->display_text().c_str());
+    // English "SHOW DATA" or Danish "VIS DATA"; both are view-only lists.
+    const std::string title = this->joined_latin1_();
+    if (title.rfind("SHOW/DATA", 0) != 0 && title.rfind("VIS/DATA", 0) != 0) {
+      ESP_LOGD(TAG, "SHOW DATA menu not found (unknown menu language?): '%s'", this->display_text().c_str());
       this->push_front_(this->reset_menu_());
       return true;
     }

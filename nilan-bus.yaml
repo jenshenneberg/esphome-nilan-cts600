@@ -198,6 +198,20 @@ text_sensor:
     name: "Mode"
     update_interval: 5s
     lambda: return {id(nilan).mode()};
+  # Everything the SHOW DATA / VIS DATA list showed at the last scan (each minute), e.g.
+  # "STATUS=... T1=4°C T5=-3°C SOFTWARE=1.31". Cut at 255 characters, HA's limit.
+  - platform: template
+    name: "Data"
+    icon: mdi:format-list-bulleted
+    update_interval: 60s
+    lambda: |-
+      std::string s = id(nilan).show_data_summary();
+      if (s.size() > 255) s.resize(255);
+      return {s};
+  - platform: template
+    name: "Status"
+    update_interval: 30s
+    lambda: return {id(nilan).status()};
   - platform: template
     name: "LED"
     entity_category: diagnostic

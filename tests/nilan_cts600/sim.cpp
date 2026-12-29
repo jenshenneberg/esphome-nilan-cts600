@@ -346,10 +346,10 @@ static int read_only_scenario() {
   int fails = 0;
   run(n, 60000);
   fails += check(n.is_online() && n.flow() == 2, "online, top display read");
-  // The SHOW DATA scan matches English screen names, so with the menu left in
-  // Danish it finds nothing: that is why force_english exists.
-  fails += check(n.status().empty(), "SHOW DATA needs the English menu");
-  fails += check(sim.screen == SimController::TOP, "back at top display after the failed scan");
+  // The scan also finds the Danish VIS DATA list, without changing anything.
+  fails += check(n.status() == "HEATING" && n.temperature("T5") == -3, "VIS DATA scanned in Danish, read only");
+  fails += check(n.show_data_summary().find("SOFTWARE=1.31") != std::string::npos, "summary lists other items");
+  fails += check(sim.screen == SimController::TOP, "back at top display after the scan");
   fails += check(sim.lang == "DANISH", "language not changed");
   n.set_flow(4);
   n.set_thermostat(18);

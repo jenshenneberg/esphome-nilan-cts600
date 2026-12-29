@@ -121,7 +121,7 @@ class NilanCTS600 : public Component, public uart::UARTDevice {
   // (call with an alternating flag to emulate the panel's blinking).
   std::string display_row(uint8_t row, bool blink_off = false) const;
   std::string display_text(const std::string &sep = " / ") const;
-  // Values collected from the SHOW DATA menu.
+  // Values collected from the SHOW DATA (Danish: VIS DATA) menu.
   float temperature(const std::string &name) const;  // e.g. "T5"; NAN if unknown
   float flow_value(const std::string &name) const;   // e.g. "INLET"; NAN if unknown
   std::string show_data_summary() const;
@@ -254,6 +254,7 @@ class NilanCTS600 : public Component, public uart::UARTDevice {
   std::map<std::string, int> temps_;
   std::map<std::string, int> flows_;
   std::map<std::string, std::string> info_;
+  std::map<std::string, std::string> items_;  // every item seen, raw, to log changes
   float t15_{NAN};
   uint16_t t15_ad_{0};
   bool t15_dirty_{false};
