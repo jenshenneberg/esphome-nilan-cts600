@@ -77,6 +77,7 @@ struct SimController : esphome::uart::Bus {
         static const char *sd[][2] = {{"STATUS", "HEATING"}, {"OUTDOOR", "T1   4\xDF" "C"}, {"SUPPLY", "T2  19\xDF" "C"},
                                       {"EXTRACT", "T5  -3\xDF" "C"}, {"INLET", "FLOW   2"}, {"SOFTWARE", "1.31"}};
         r0 = pad(sd[sd_idx][0]); r1 = pad(sd[sd_idx][1]);
+        if (!en && sd_idx == 5) r0 = pad("PROGRAM");  // one Danish-only name, to test pruning
         break;
       }
     }
@@ -348,7 +349,7 @@ static int read_only_scenario() {
   fails += check(n.is_online() && n.flow() == 2, "online, top display read");
   // The scan also finds the Danish VIS DATA list, without changing anything.
   fails += check(n.status() == "HEATING" && n.temperature("T5") == -3, "VIS DATA scanned in Danish, read only");
-  fails += check(n.show_data_summary().find("SOFTWARE=1.31") != std::string::npos, "summary lists other items");
+  fails += check(n.show_data_summary().find("PROGRAM=1.31") != std::string::npos, "summary lists other items");
   fails += check(sim.screen == SimController::TOP, "back at top display after the scan");
   fails += check(sim.lang == "DANISH", "language not changed");
   n.set_flow(4);
@@ -362,6 +363,11 @@ static int read_only_scenario() {
   run(n, 30000);
   fails += check(sim.lang == "ENGLISH" && sim.flow == 2 && sim.therm == 21 && sim.power, "English by button in read only, nothing else changed");
   fails += check(sim.screen == SimController::TOP, "back at top display after the language change");
+  run(n, 70000);  // next scan, now in English
+  fails += check(n.show_data_summary().find("PROGRAM") == std::string::npos &&
+                     n.show_data_summary().find("SOFTWARE=1.31") != std::string::npos,
+                 "items gone from the list are dropped after a full scan");
+  fails += check(n.temperature("T2") == 19 && n.flow_value("INLET") == 2, "values kept across scans");
   n.set_read_only(false);
   n.set_flow(3);
   run(n, 20000);

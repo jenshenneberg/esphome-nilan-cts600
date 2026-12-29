@@ -141,6 +141,61 @@ sensor:
     accuracy_decimals: 1
     update_interval: 60s
     lambda: return id(nilan).panel_t15();
+  # From the SHOW DATA list (scanned each minute; English menu names). Unknown if the unit has no such item.
+  - platform: template
+    name: "Room temperature (T15)"
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 0
+    update_interval: 60s
+    lambda: return id(nilan).temperature("T15");
+  - platform: template
+    name: "Supply air (T2)"
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 0
+    update_interval: 60s
+    lambda: return id(nilan).temperature("T2");
+  - platform: template
+    name: "Extract air (T3)"
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 0
+    update_interval: 60s
+    lambda: return id(nilan).temperature("T3");
+  - platform: template
+    name: "Outlet air (T4)"
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 0
+    update_interval: 60s
+    lambda: return id(nilan).temperature("T4");
+  - platform: template
+    name: "Fresh air (T8)"
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 0
+    update_interval: 60s
+    lambda: return id(nilan).temperature("T8");
+  - platform: template
+    name: "Supply fan level"
+    icon: mdi:fan
+    state_class: measurement
+    accuracy_decimals: 0
+    update_interval: 60s
+    lambda: return id(nilan).flow_value("INLET");
+  - platform: template
+    name: "Extract fan level"
+    icon: mdi:fan
+    state_class: measurement
+    accuracy_decimals: 0
+    update_interval: 60s
+    lambda: return id(nilan).flow_value("EXHAUST");
   - platform: template
     name: "Bus frames"
     entity_category: diagnostic

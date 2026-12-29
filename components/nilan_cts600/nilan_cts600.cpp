@@ -495,6 +495,7 @@ void NilanCTS600::parse_show_data_item_() {
   if (r1.size() >= 2 && r1[0] == 'T' && is_digit(r1[1]) && parse_celsius(r1, v)) {
     size_t sp = r1.find(' ');
     this->temps_[r1.substr(0, sp)] = v;
+    this->seen_.insert("T:" + r1.substr(0, sp));
     return;
   }
   if (r1.rfind("FLOW", 0) == 0) {
@@ -504,11 +505,14 @@ void NilanCTS600::parse_show_data_item_() {
         num += c;
     if (!num.empty()) {
       this->flows_[r0] = std::atoi(num.c_str());
+      this->seen_.insert("F:" + r0);
       return;
     }
   }
-  if (!r0.empty() && this->info_.size() < 40)
+  if (!r0.empty() && this->info_.size() < 40) {
     this->info_[r0] = r1;
+    this->seen_.insert("I:" + r0);
+  }
 }
 
 std::string NilanCTS600::led() const {
@@ -526,6 +530,16 @@ float NilanCTS600::temperature(const std::string &name) const {
 float NilanCTS600::flow_value(const std::string &name) const {
   auto it = this->flows_.find(name);
   return it == this->flows_.end() ? NAN : (float) it->second;
+}
+
+void NilanCTS600::prune_unseen_() {
+  auto prune = [this](auto &m, const char *prefix) {
+    for (auto it = m.begin(); it != m.end();)
+      it = this->seen_.count(prefix + it->first) ? std::next(it) : m.erase(it);
+  };
+  prune(this->temps_, "T:");
+  prune(this->flows_, "F:");
+  prune(this->info_, "I:");
 }
 
 std::string NilanCTS600::show_data_summary() const {
@@ -900,12 +914,16 @@ void NilanCTS600::macro_scan_() {
 std::vector<Step> NilanCTS600::scan_item_(int n) {
   std::vector<Step> v;
   v.push_back(this->func_([this, n]() {
+    if (n == 0)
+      this->seen_.clear();
     this->parse_show_data_item_();
     auto before = std::make_shared<std::array<uint8_t, 64>>(this->snapshot_());
     auto nx = this->press_(KEY_DOWN);
     nx.push_back(this->func_([this, before, n]() {
-      if (this->snapshot_() == *before || n >= 40)
+      if (this->snapshot_() == *before || n >= 40) {
+        this->prune_unseen_();  // a full scan: drop items the list no longer shows
         this->push_front_(this->reset_menu_());  // end of list
+      }
       else
         this->push_front_(this->scan_item_(n + 1));
       return true;
