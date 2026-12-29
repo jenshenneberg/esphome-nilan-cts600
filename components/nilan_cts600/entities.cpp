@@ -48,6 +48,21 @@ void NilanSensors::update() {
 #endif
 
 #ifdef USE_TEXT_SENSOR
+// The STATUS item of SHOW DATA (what the unit is doing, not the chosen mode) in plain words.
+// HEATING/VARME means the bypass is closed and the heat exchanger recovers heat; it says
+// nothing about a heating coil. Other words: first letter capital, the rest lower case.
+static std::string friendly_status(const std::string &raw) {
+  if (raw == "HEATING" || raw == "VARME")
+    return "Heat recovery";
+  if (raw == "COOLING" || raw == "K\xc3\x98LING"  /* KØLING */)
+    return "Cooling (bypass open)";
+  std::string s = raw;
+  for (size_t i = 1; i < s.size(); i++)
+    if (s[i] >= 'A' && s[i] <= 'Z')
+      s[i] = (char) (s[i] - 'A' + 'a');
+  return s;
+}
+
 void NilanTextSensors::update() {
   auto *n = this->parent_;
   for (auto &it : this->items_) {
@@ -60,7 +75,7 @@ void NilanTextSensors::update() {
         v = n->mode();
         break;
       case TEXT_STATUS:
-        v = n->status();
+        v = friendly_status(n->status());
         break;
       case TEXT_DATA:
         v = n->show_data_summary();
@@ -85,6 +100,12 @@ void NilanTextSensors::update() {
 void NilanBinarySensors::update() {
   if (this->online_ != nullptr)
     this->online_->publish_state(this->parent_->is_online());
+  if (this->bypass_open_ != nullptr) {
+    // LED steady = bypass open, blinking = alarm (manual p. 6); no LED state seen yet: no value.
+    const std::string led = this->parent_->led();
+    if (led == "on" || led == "off")
+      this->bypass_open_->publish_state(led == "on");
+  }
 }
 #endif
 

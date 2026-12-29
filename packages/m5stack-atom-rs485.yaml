@@ -98,12 +98,10 @@ text_sensor:
       name: "Display"
       disabled_by_default: true   # both displayed rows; changes several times a second
     status:
-      name: "Status"
+      name: "Status"   # what the unit is doing, e.g. "Heat recovery"; Mode is what you chose
     data:
       name: "Data"
       disabled_by_default: true   # the whole SHOW DATA list; the sensors above carry the values
-    led:
-      name: "LED"
     controller:
       name: "Controller"
 
@@ -111,6 +109,8 @@ binary_sensor:
   - platform: nilan_cts600
     online:
       name: "Controller online"
+    bypass_open:
+      name: "Bypass open"
   # ATOM button: next fan level (1 -> 4 -> 1). Refused while listen only or read only.
   - platform: gpio
     pin:

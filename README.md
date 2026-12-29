@@ -108,8 +108,8 @@ All take `platform: nilan_cts600`, and each key takes the usual entity options (
 | `select` | `mode`: `Auto`, `Cooling`, `Heating` (read from the top display; set through the mode menu) |
 | `number` | `fan_level` (1–4), `setpoint` (5–30 °C, read once a minute) |
 | `sensor` | `display_temperature`, `t1` … `t16` (probes from the SHOW DATA list; which ones exist depends on the unit), `supply_fan_level`, `extract_fan_level`, `panel_room_temperature` and `panel_key_presses` (listen only), `bus_frames`, `bus_crc_errors` |
-| `text_sensor` | `display` (rows joined by ` / `; its history shows every screen), `mode` (the raw word, also `OFF`), `status`, `data` (the whole SHOW DATA list as one text), `led`, `controller` |
-| `binary_sensor` | `online` |
+| `text_sensor` | `display` (rows joined by ` / `; its history shows every screen), `mode` (the raw word, also `OFF`), `status` (what the unit is doing in plain words: `Heat recovery` = bypass closed, `Cooling (bypass open)`; the raw word stays in `data`), `data` (the whole SHOW DATA list as one text), `led`, `controller` |
+| `binary_sensor` | `online`, `bypass_open` (from the panel LED: steady = bypass damper open) |
 | `button` | `set_menu_english`, `scan_data` |
 
 In lambdas the hub (`id(nilan)`) also offers `flow()`, `set_flow(level)`, `set_thermostat(celsius)`, `set_mode("AUTO")`, `power_on()`, `power_off()`, `press(key)` and `is_listen_only()`; see `components/nilan_cts600/nilan_cts600.h`.

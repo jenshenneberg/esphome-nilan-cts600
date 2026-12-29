@@ -83,10 +83,12 @@ class NilanTextSensors : public PollingComponent, public Parented<NilanCTS600> {
 class NilanBinarySensors : public PollingComponent, public Parented<NilanCTS600> {
  public:
   void set_online(binary_sensor::BinarySensor *s) { this->online_ = s; }
+  void set_bypass_open(binary_sensor::BinarySensor *s) { this->bypass_open_ = s; }
   void update() override;
 
  protected:
   binary_sensor::BinarySensor *online_{nullptr};
+  binary_sensor::BinarySensor *bypass_open_{nullptr};
 };
 #endif
 
