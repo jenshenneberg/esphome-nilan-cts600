@@ -9,7 +9,7 @@ An [ESPHome](https://esphome.io) external component that takes the place of the 
 | Hardware | Running on one Nilan Comfort 300 (controller `6551720001`, software 1.31 / 0.92) since 29 Dec 2026, as its only panel |
 | Reading | Display, mode, fan level, status and the SHOW DATA list (T-probes, fan levels), in Danish and English menus |
 | Setting the fan level | Works on that unit |
-| Setpoint, mode, on/off | Pass the PC simulator; not yet tried on hardware |
+| Setpoint, mode, on/off | Pass the PC simulator; not yet tried on hardware (the mode select is in the ATOM package) |
 | Other CTS600 units | Untested. Reports and issues are welcome |
 
 Use at your own risk. After the first flash the device only listens and never transmits (see [Safety switches](#safety-switches)).
@@ -105,9 +105,10 @@ All take `platform: nilan_cts600`, and each key takes the usual entity options (
 | Platform | Keys |
 |---|---|
 | `switch` | `listen_only`, `read_only` (both `restore_mode: RESTORE_DEFAULT_ON`) |
+| `select` | `mode`: `Auto`, `Cooling`, `Heating` (read from the top display; set through the mode menu) |
 | `number` | `fan_level` (1–4), `setpoint` (5–30 °C, read once a minute) |
 | `sensor` | `display_temperature`, `t1` … `t16` (probes from the SHOW DATA list; which ones exist depends on the unit), `supply_fan_level`, `extract_fan_level`, `panel_room_temperature` and `panel_key_presses` (listen only), `bus_frames`, `bus_crc_errors` |
-| `text_sensor` | `display` (rows joined by ` / `; its history shows every screen), `mode`, `status`, `data` (the whole SHOW DATA list as one text), `led`, `controller` |
+| `text_sensor` | `display` (rows joined by ` / `; its history shows every screen), `mode` (the raw word, also `OFF`), `status`, `data` (the whole SHOW DATA list as one text), `led`, `controller` |
 | `binary_sensor` | `online` |
 | `button` | `set_menu_english`, `scan_data` |
 

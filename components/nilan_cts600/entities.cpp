@@ -131,5 +131,26 @@ void NilanButton::press_action() {
 }
 #endif
 
+#ifdef USE_SELECT
+static const char *const DISPLAY_MODES[] = {"AUTO", "COOL", "HEAT"};
+
+void NilanModeSelect::update() {
+  // The top display shows AUTO, COOL or HEAT (OFF when the unit is off: no option then).
+  const std::string m = this->parent_->mode();
+  for (size_t i = 0; i < 3; i++)
+    if (m == DISPLAY_MODES[i]) {
+      if (!this->has_state() || this->active_index() != i)
+        this->publish_state(i);
+      return;
+    }
+}
+
+void NilanModeSelect::control(size_t index) {
+  // The hub refuses the change while listen only or read only is on, and logs why.
+  if (index < 3)
+    this->parent_->set_mode(DISPLAY_MODES[index]);
+}
+#endif
+
 }  // namespace nilan_cts600
 }  // namespace esphome

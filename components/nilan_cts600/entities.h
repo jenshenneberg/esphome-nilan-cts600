@@ -29,6 +29,9 @@
 #ifdef USE_BUTTON
 #include "esphome/components/button/button.h"
 #endif
+#ifdef USE_SELECT
+#include "esphome/components/select/select.h"
+#endif
 
 namespace esphome {
 namespace nilan_cts600 {
@@ -128,6 +131,17 @@ class NilanButton : public button::Button, public Parented<NilanCTS600> {
  protected:
   void press_action() override;
   ButtonKind kind_;
+};
+#endif
+
+#ifdef USE_SELECT
+// Mode select: options Auto, Cooling, Heating, in the controller's menu order.
+class NilanModeSelect : public select::Select, public PollingComponent, public Parented<NilanCTS600> {
+ public:
+  void update() override;
+
+ protected:
+  void control(size_t index) override;
 };
 #endif
 

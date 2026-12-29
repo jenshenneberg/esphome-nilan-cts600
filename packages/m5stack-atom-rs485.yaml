@@ -48,6 +48,11 @@ switch:
     read_only:
       name: "Read only"
 
+select:
+  - platform: nilan_cts600
+    mode:
+      name: "Mode"   # Auto / Cooling / Heating
+
 number:
   - platform: nilan_cts600
     fan_level:
@@ -91,12 +96,12 @@ text_sensor:
   - platform: nilan_cts600
     display:
       name: "Display"
-    mode:
-      name: "Mode"
+      disabled_by_default: true   # both displayed rows; changes several times a second
     status:
       name: "Status"
     data:
       name: "Data"
+      disabled_by_default: true   # the whole SHOW DATA list; the sensors above carry the values
     led:
       name: "LED"
     controller:
