@@ -1,0 +1,30 @@
+# CI build of the ATOM package against this checkout (CI points the package's
+# external_components at the local components/ first). Not a device config.
+substitutions:
+  name: nilan-ci
+  friendly_name: Nilan CI
+
+packages:
+  nilan: !include ../../packages/m5stack-atom-rs485.yaml
+
+esphome:
+  name: ${name}
+  friendly_name: ${friendly_name}
+
+logger:
+api:
+ota:
+  - platform: esphome
+wifi:
+  ssid: ci
+  password: ci-password
+
+number:
+  - platform: nilan_cts600
+    setpoint:
+      name: "Setpoint"
+
+button:
+  - platform: nilan_cts600
+    scan_data:
+      name: "Scan data"

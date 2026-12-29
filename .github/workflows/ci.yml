@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  simulator:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and run the simulator
+        working-directory: tests/nilan_cts600
+        run: |
+          g++ -std=c++17 -I. -include cstring sim.cpp ../../components/nilan_cts600/nilan_cts600.cpp -o nilan-sim
+          ./nilan-sim
+
+  esphome:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install esphome
+      - name: Use the local component
+        run: |
+          sed -i 's#source: github://jenshenneberg/esphome-nilan-cts600@\${nilan_ref}#source:\n      type: local\n      path: ${{ github.workspace }}/components#' packages/m5stack-atom-rs485.yaml
+      - run: esphome compile tests/build/atom.yaml

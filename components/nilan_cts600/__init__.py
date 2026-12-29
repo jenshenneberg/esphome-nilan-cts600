@@ -24,10 +24,14 @@ CONF_T15_INTERVAL = "t15_interval"
 CONF_FORCE_ENGLISH = "force_english"
 CONF_MANUAL_TIMEOUT = "manual_timeout"
 CONF_LISTEN_ONLY = "listen_only"
+CONF_NILAN_CTS600_ID = "nilan_cts600_id"
 CONF_READ_ONLY = "read_only"
 
 nilan_ns = cg.esphome_ns.namespace("nilan_cts600")
 NilanCTS600 = nilan_ns.class_("NilanCTS600", cg.Component, uart.UARTDevice)
+
+# Platforms (sensor.py, switch.py, ...) refer to the hub with this key.
+HUB_SCHEMA = cv.Schema({cv.GenerateID(CONF_NILAN_CTS600_ID): cv.use_id(NilanCTS600)})
 
 CONFIG_SCHEMA = (
     cv.Schema(
@@ -52,7 +56,7 @@ CONFIG_SCHEMA = (
             cv.Optional(
                 CONF_MANUAL_TIMEOUT, default="30s"
             ): cv.positive_time_period_milliseconds,
-            # Initial values; both can be changed at run time (set_listen_only / set_read_only).
+            # Initial values. The listen_only / read_only switches replace them at boot.
             cv.Optional(CONF_LISTEN_ONLY, default=False): cv.boolean,
             cv.Optional(CONF_READ_ONLY, default=False): cv.boolean,
         }

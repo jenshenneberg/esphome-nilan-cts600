@@ -1,67 +1,137 @@
 # ESPHome component for the Nilan CTS600 panel
 
-> **Untested on real hardware.** The protocol code matches frodef's Python driver byte for byte and passes a PC simulator of the controller, but it has not yet talked to a real Nilan unit. Use it at your own risk. The default config only listens and never transmits.
-
-An [ESPHome](https://esphome.io) external component that emulates the wall panel of a **Nilan Comfort ventilation unit with a CTS600 controller** (the older model with a 2×8 text display and 6 buttons) over RS-485, so Home Assistant can read and set flow level, setpoint, mode and on/off, and read the temperatures.
+An [ESPHome](https://esphome.io) external component that takes the place of the wall panel of a **Nilan ventilation unit with a CTS600 controller** (the older panel with a 2×8 text display and six buttons). It talks RS-485 to the controller as the panel does, so Home Assistant can read the display, the temperatures and the fan levels, and set the fan level and the setpoint.
 
 ## Status
 
 | What | State |
 |---|---|
-| Frame format, CRC, display code page | Matches frodef's driver byte for byte |
-| Menu macros (flow, setpoint, mode, SHOW DATA) | Pass the simulator; English menu names are guesses |
-| Real hardware | **Not tested.** First unit flashed in listen-only mode, not yet on a bus |
+| Hardware | Running on one Nilan Comfort 300 (controller `6551720001`, software 1.31 / 0.92) since 29 Dec 2026, as its only panel |
+| Reading | Display, mode, fan level, status and the SHOW DATA list (T-probes, fan levels), in Danish and English menus |
+| Setting the fan level | Works on that unit |
+| Setpoint, mode, on/off | Pass the PC simulator; not yet tried on hardware |
+| Other CTS600 units | Untested. Reports and issues are welcome |
 
-Issues and reports from owners of a CTS600 are welcome.
+Use at your own risk. After the first flash the device only listens and never transmits (see [Safety switches](#safety-switches)).
 
 ## Hardware
 
-- M5Stack **ATOM Lite** (C008, ESP32-PICO-D4) + **Atomic RS485 Base** (A131), on the old panel cable. RX GPIO22, TX GPIO19; the base switches direction itself and can take the cable's 12 V.
-- Panel cable: 12 V, GND, A, B. **Measure first**; never put 12 V on A/B.
-- The original panel and this device are both bus masters: while the panel is connected, keep **Listen only** on.
+The ready-made package is for an M5Stack **ATOM Lite** (C008) with the **Atomic RS485 Base** (A131). The base takes 6–24 V and switches the RS-485 direction itself, so it runs on the panel cable alone. Any ESP32 with an RS-485 transceiver works: see [Other boards](#other-boards).
 
-## Use
+The panel cable has four wires. On the CTS600 controller board they go to connector CN6:
 
-In the ESPHome Device Builder, a device flashed with `nilan-bus.yaml` shows up under *Discovered* and **Take control** creates the config. Or write it yourself:
+| CN6 | Signal | ATOM RS485 Base |
+|---|---|---|
+| 1 | +12 V | DC 12V |
+| 2 | A | A |
+| 3 | B | B |
+| 4 | GND | GND |
+
+Wire colours differ between installations. **Measure first**: about +12 V DC between 12 V and GND, and never 12 V on A or B. If the controller does not answer, swap A and B.
+
+The panel's own plug (about 5 mm pitch) does not fit the base's 3.96 mm socket: move the wires, or make a short adapter. The original panel holds the room probe **T15**; once the panel is gone, the component sends a Home Assistant temperature sensor as T15 instead.
+
+## Quick start (ATOM Lite + RS485 Base)
+
+1. Copy [`example.yaml`](example.yaml), set the names, the T15 sensor (`room_temp_entity`) and the secrets.
+2. Flash it once over USB, then over the air.
+3. Connect the base to the panel cable, with the original panel still connected and **Listen only** on: the *Display* sensor should follow the panel.
+4. Remove the original panel and switch **Listen only** off. *Controller online* should come on, with **Read only** still on.
+5. When everything reads correctly, switch **Read only** off to allow changes.
+
+The package [`packages/m5stack-atom-rs485.yaml`](packages/m5stack-atom-rs485.yaml) holds the board, the bus, the entities, the ATOM's LED (blue: listening, green: running the bus, red: no answer) and its button (next fan level). Everything device-level stays in your own config: name, Wi-Fi, API, OTA, logger.
+
+## Safety switches
+
+Both are on after the first flash and keep their state across restarts.
+
+- **Listen only**: never transmits. It decodes the original panel's traffic: display, fan level, temperature, LED, key presses. The original panel and this device are both bus masters, so keep this on while the original panel is connected.
+- **Read only**: acting as the panel, it polls and reads but refuses every change (fan level, setpoint, mode, on/off, key presses). T15 is still sent. The one exception is the *Set menu language to English* button, which changes no ventilation setting.
+
+## Menu language
+
+The SHOW DATA scan reads the English (`SHOW DATA`) and Danish (`VIS DATA`) lists. The menu macros for fan level, setpoint and mode look for English screen names, so switch the controller to English once with the button, or set `force_english: true`. The change is reversible in the controller's own menu.
+
+## Other boards
+
+Add the component, a UART at 19200 8N2, and the entities you want:
 
 ```yaml
-substitutions:
-  name: nilan
-  friendly_name: Nilan
-  room_temp_entity: sensor.my_room_temperature   # sent as T15 once the original panel is gone
+external_components:
+  - source: github://jenshenneberg/esphome-nilan-cts600@main
+    components: [nilan_cts600]
 
-packages:
-  nilan:
-    url: https://github.com/jenshenneberg/esphome-nilan-cts600
-    ref: main
-    files: [nilan-bus.yaml]
-    refresh: always
+uart:
+  id: nilan_bus
+  rx_pin: GPIO16
+  tx_pin: GPIO17
+  baud_rate: 19200
+  stop_bits: 2
 
-wifi:
-  ssid: !secret wifi_ssid
-  password: !secret wifi_password
+nilan_cts600:
+  id: nilan
+  uart_id: nilan_bus
+  flow_control_pin: GPIO4   # only if your transceiver needs DE/RE switching
+  t15_sensor: room_temp     # a sensor, e.g. platform homeassistant
+
+switch:
+  - platform: nilan_cts600
+    listen_only: { name: "Listen only" }
+    read_only: { name: "Read only" }
 ```
 
-Safety switches (both on after the first flash, kept across restarts):
+## Configuration reference
 
-- **Listen only**: never transmits; decodes the original panel's traffic (display, flow, temperature, LED, key presses). Every screen lands in the history of the *Display* sensor.
-- **Read only**: acting as the panel, polls and reads but refuses every change. T15 is still sent.
+### Hub (`nilan_cts600:`)
+
+| Option | Default | |
+|---|---|---|
+| `uart_id` | | 19200 baud, 8 data bits, no parity, 2 stop bits |
+| `address` | 3 | Controller address |
+| `flow_control_pin` | | DE/RE pin of the transceiver, if it has one |
+| `t15_sensor` | | Sensor sent to the controller as the room temperature T15 (5–40 °C) |
+| `t15_interval` | 60s | How often T15 is sent |
+| `poll_interval` | 200ms | Panel poll rate |
+| `response_timeout` | 200ms | |
+| `scan_interval` | 60s | How often the SHOW DATA list is read (view only) |
+| `force_english` | true | Switch the menu language to English at start-up (refused in read only) |
+| `manual_timeout` | 30s | Pause after a raw key press before the macros resume |
+| `listen_only`, `read_only` | false | Start values when the switches below are not used |
+
+### Platforms
+
+All take `platform: nilan_cts600`, and each key takes the usual entity options (`name`, `icon`, `disabled_by_default`, …).
+
+| Platform | Keys |
+|---|---|
+| `switch` | `listen_only`, `read_only` (both `restore_mode: RESTORE_DEFAULT_ON`) |
+| `number` | `fan_level` (1–4), `setpoint` (5–30 °C, read once a minute) |
+| `sensor` | `display_temperature`, `t1` … `t16` (probes from the SHOW DATA list; which ones exist depends on the unit), `supply_fan_level`, `extract_fan_level`, `panel_room_temperature` and `panel_key_presses` (listen only), `bus_frames`, `bus_crc_errors` |
+| `text_sensor` | `display` (rows joined by ` / `; its history shows every screen), `mode`, `status`, `data` (the whole SHOW DATA list as one text), `led`, `controller` |
+| `binary_sensor` | `online` |
+| `button` | `set_menu_english`, `scan_data` |
+
+In lambdas the hub (`id(nilan)`) also offers `flow()`, `set_flow(level)`, `set_thermostat(celsius)`, `set_mode("AUTO")`, `power_on()`, `power_off()`, `press(key)` and `is_listen_only()`; see `components/nilan_cts600/nilan_cts600.h`.
 
 ## Protocol in short
 
-RS-485 19200 8N2, panel is master, controller on address 3. Modbus-RTU-like frames with the CRC sent high byte first; custom function codes 0x41/0x42 carry the key bitmap and return display rows or LED bits. There are no setting registers: all control is done by walking the menu. Details in `components/nilan_cts600/protocol.h`.
+RS-485 19200 8N2. The panel is the bus master and the controller is on address 3. Frames are Modbus-RTU-like, with the CRC sent high byte first. Custom function codes 0x41/0x42 carry the key bitmap and return the display rows or the LED bits. There are no setting registers: every change is made by walking the menu as a person would. Details are in `components/nilan_cts600/protocol.h`.
 
 ## Simulator
+
+A PC model of the controller (menus, keys, display, SHOW DATA) tests the hub without hardware:
 
 ```sh
 cd tests/nilan_cts600
 g++ -std=c++17 -I. -include cstring sim.cpp ../../components/nilan_cts600/nilan_cts600.cpp -o /tmp/nilan-sim && /tmp/nilan-sim
 ```
 
+CI runs it, plus an ESPHome build of the ATOM package, on every push.
+
 ## Credits
 
-Protocol reverse engineered by [frodef/nilan-cts600-homeassistant](https://github.com/frodef/nilan-cts600-homeassistant) (Unlicense). This is an independent C++ implementation for ESPHome.
+The protocol was reverse engineered by [frodef/nilan-cts600-homeassistant](https://github.com/frodef/nilan-cts600-homeassistant) (Unlicense). This is an independent C++ implementation for ESPHome.
 
 ## Licence
 
-MIT, see `LICENSE`.
+MIT, see [`LICENSE`](LICENSE).

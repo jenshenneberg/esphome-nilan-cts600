@@ -1,0 +1,135 @@
+#include "entities.h"
+
+#include <cmath>
+
+#include "esphome/core/log.h"
+
+namespace esphome {
+namespace nilan_cts600 {
+
+static const char *const TAG = "nilan_cts600";
+
+#ifdef USE_SENSOR
+static bool same(float a, float b) { return (std::isnan(a) && std::isnan(b)) || a == b; }
+
+void NilanSensors::update() {
+  auto *n = this->parent_;
+  for (auto &it : this->items_) {
+    float v = NAN;
+    switch (it.kind) {
+      case SENSOR_DISPLAY_TEMPERATURE: {
+        int t = n->display_temperature();
+        v = t < 0 ? NAN : (float) t;
+        break;
+      }
+      case SENSOR_PANEL_ROOM_TEMPERATURE:
+        v = n->panel_t15();
+        break;
+      case SENSOR_PROBE:
+        v = n->temperature(it.arg);
+        break;
+      case SENSOR_FLOW:
+        v = n->flow_value(it.arg);
+        break;
+      case SENSOR_BUS_FRAMES:
+        v = (float) n->frames_seen();
+        break;
+      case SENSOR_BUS_CRC_ERRORS:
+        v = (float) n->crc_errors();
+        break;
+      case SENSOR_PANEL_KEY_PRESSES:
+        v = (float) n->panel_key_presses();
+        break;
+    }
+    if (!it.sensor->has_state() || !same(v, it.sensor->state))
+      it.sensor->publish_state(v);
+  }
+}
+#endif
+
+#ifdef USE_TEXT_SENSOR
+void NilanTextSensors::update() {
+  auto *n = this->parent_;
+  for (auto &it : this->items_) {
+    std::string v;
+    switch (it.kind) {
+      case TEXT_DISPLAY:
+        v = n->display_text();
+        break;
+      case TEXT_MODE:
+        v = n->mode();
+        break;
+      case TEXT_STATUS:
+        v = n->status();
+        break;
+      case TEXT_DATA:
+        v = n->show_data_summary();
+        if (v.size() > 255)  // Home Assistant's state limit
+          v.resize(255);
+        break;
+      case TEXT_LED:
+        v = n->led();
+        break;
+      case TEXT_CONTROLLER:
+        if (!n->product().empty())
+          v = n->product() + " sw " + to_string(n->software_version());
+        break;
+    }
+    if (!it.sensor->has_state() || it.sensor->state != v)
+      it.sensor->publish_state(v);
+  }
+}
+#endif
+
+#ifdef USE_BINARY_SENSOR
+void NilanBinarySensors::update() {
+  if (this->online_ != nullptr)
+    this->online_->publish_state(this->parent_->is_online());
+}
+#endif
+
+#ifdef USE_SWITCH
+void NilanSwitch::setup() {
+  optional<bool> initial = this->get_initial_state_with_restore_mode();
+  this->write_state(initial.value_or(true));
+}
+
+void NilanSwitch::write_state(bool state) {
+  if (this->kind_ == SWITCH_LISTEN_ONLY)
+    this->parent_->set_listen_only(state);
+  else
+    this->parent_->set_read_only(state);
+  this->publish_state(state);
+}
+
+void NilanSwitch::dump_config() { LOG_SWITCH("", "Nilan CTS600 switch", this); }
+#endif
+
+#ifdef USE_NUMBER
+void NilanNumber::update() {
+  int v = this->kind_ == NUMBER_FAN_LEVEL ? this->parent_->flow() : this->parent_->thermostat();
+  float f = v < 0 ? NAN : (float) v;
+  if (!this->has_state() || !((std::isnan(f) && std::isnan(this->state)) || f == this->state))
+    this->publish_state(f);
+}
+
+void NilanNumber::control(float value) {
+  // The hub refuses the change while listen only or read only is on, and logs why.
+  if (this->kind_ == NUMBER_FAN_LEVEL)
+    this->parent_->set_flow((int) lroundf(value));
+  else
+    this->parent_->set_thermostat((int) lroundf(value));
+}
+#endif
+
+#ifdef USE_BUTTON
+void NilanButton::press_action() {
+  if (this->kind_ == BUTTON_SET_ENGLISH)
+    this->parent_->request_english();
+  else
+    this->parent_->request_scan();
+}
+#endif
+
+}  // namespace nilan_cts600
+}  // namespace esphome

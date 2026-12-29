@@ -1,5 +1,6 @@
 #include "nilan_cts600.h"
 
+#include <cinttypes>
 #include <cmath>
 #include <algorithm>
 #include <cstdlib>
@@ -35,8 +36,9 @@ void NilanCTS600::setup() {
 void NilanCTS600::dump_config() {
   ESP_LOGCONFIG(TAG, "Nilan CTS600 panel emulator:");
   ESP_LOGCONFIG(TAG, "  Controller address: %u", this->unit_);
-  ESP_LOGCONFIG(TAG, "  Poll interval: %ums, response timeout: %ums", this->poll_interval_, this->response_timeout_);
-  ESP_LOGCONFIG(TAG, "  SHOW DATA scan interval: %ums", this->scan_interval_);
+  ESP_LOGCONFIG(TAG, "  Poll interval: %" PRIu32 "ms, response timeout: %" PRIu32 "ms", this->poll_interval_,
+                this->response_timeout_);
+  ESP_LOGCONFIG(TAG, "  SHOW DATA scan interval: %" PRIu32 "ms", this->scan_interval_);
   ESP_LOGCONFIG(TAG, "  Force English menu language: %s", YESNO(this->force_english_));
   ESP_LOGCONFIG(TAG, "  Listen only: %s, read only: %s", YESNO(this->listen_only_), YESNO(this->read_only_));
   LOG_PIN("  Flow control pin: ", this->flow_control_pin_);
@@ -142,8 +144,9 @@ void NilanCTS600::loop() {
     this->settle_snap_ = snap;
     bool all_fresh = (this->fresh_ & this->display_mask_()) == this->display_mask_();
     if ((all_fresh && !changed && this->settle_polls_ >= 1) || this->settle_polls_ >= 20) {
-      if (!all_fresh)
+      if (!all_fresh) {
         ESP_LOGV(TAG, "Display did not fully refresh after key press");
+      }
       this->settling_ = false;
     } else {
       this->queue_key_(KEY_NONE);
