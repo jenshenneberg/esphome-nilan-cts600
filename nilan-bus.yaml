@@ -36,6 +36,7 @@ esp32:
 external_components:
   - source: github://jenshenneberg/esphome-nilan-cts600@main
     components: [nilan_cts600]
+    refresh: always   # under development: always build the latest push
 
 dashboard_import:
   package_import_url: github://jenshenneberg/esphome-nilan-cts600/nilan-bus.yaml@main
@@ -224,7 +225,7 @@ light:
     pin: GPIO27
     num_leds: 1
     chipset: SK6812
-    rgb_order: GRB
+    channel_colors: GRB
     internal: true
 
 interval:

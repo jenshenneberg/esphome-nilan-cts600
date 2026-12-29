@@ -31,7 +31,11 @@ substitutions:
   room_temp_entity: sensor.my_room_temperature   # sent as T15 once the original panel is gone
 
 packages:
-  nilan: github://jenshenneberg/esphome-nilan-cts600/nilan-bus.yaml@main
+  nilan:
+    url: https://github.com/jenshenneberg/esphome-nilan-cts600
+    ref: main
+    files: [nilan-bus.yaml]
+    refresh: always
 
 wifi:
   ssid: !secret wifi_ssid
