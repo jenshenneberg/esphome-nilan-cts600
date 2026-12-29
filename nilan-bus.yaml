@@ -51,8 +51,13 @@ logger:
 api:
   encryption: {}
 
+# Give OTA encryption in the device config (uses the API key), e.g.
+#   ota:
+#     - id: !extend ota_esphome
+#       encryption:
 ota:
   - platform: esphome
+    id: ota_esphome
 
 # No fallback access point: without a password of its own it would be an open AP that can
 # reconfigure the device. Wi-Fi credentials come from the config that uses this package.
