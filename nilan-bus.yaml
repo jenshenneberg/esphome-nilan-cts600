@@ -54,12 +54,11 @@ api:
 ota:
   - platform: esphome
 
+# No fallback access point: without a password of its own it would be an open AP that can
+# reconfigure the device. Wi-Fi credentials come from the config that uses this package.
 wifi:
   min_auth_mode: WPA2
-  ap:
-    ssid: "${name} fallback"
 
-captive_portal:
 
 # Atomic RS485 Base: RX GPIO22, TX GPIO19 (as printed on the base). Direction is switched by the base.
 # No answer on the bench: swap A/B first, then RX/TX.
