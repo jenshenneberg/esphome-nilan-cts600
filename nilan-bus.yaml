@@ -116,14 +116,6 @@ sensor:
     internal: true
 
   - platform: template
-    name: "Flow level"
-    icon: mdi:fan
-    accuracy_decimals: 0
-    update_interval: 5s
-    lambda: |-
-      int f = id(nilan).flow();
-      return f < 0 ? NAN : (float) f;
-  - platform: template
     name: "Display temperature"
     unit_of_measurement: "°C"
     device_class: temperature
@@ -135,6 +127,8 @@ sensor:
       return t < 0 ? NAN : (float) t;
   - platform: template
     name: "Panel room temperature"
+    # Only set in listen only (the original panel's own T15 reading).
+    disabled_by_default: true
     unit_of_measurement: "°C"
     device_class: temperature
     state_class: measurement
@@ -309,7 +303,8 @@ interval:
           call.set_transition_length(0);
           call.perform();
 
-# Fan level setting (the panel's flow level). Refused while listen only or read only.
+# Fan level: the flow level on the top display, and setting it (refused while listen only or
+# read only).
 number:
   - platform: template
     name: "Fan level"
