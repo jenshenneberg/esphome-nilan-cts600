@@ -466,9 +466,14 @@ void NilanCTS600::parse_top_display_() {
   // temperature. Only that screen has both, so use it as signature. The
   // temperature is not always the setpoint, see display_temperature().
   std::string d = this->joined_latin1_();
+  // Rows refresh one at a time: right after a key press row 1 can already show the
+  // next screen ("SHOW") while row 2 still shows the top display. Only trust a
+  // screen that stayed the same for two reads in a row.
+  const bool stable = d == this->last_top_candidate_;
+  this->last_top_candidate_ = d;
   int fl = parse_flow(d);
   int t;
-  if (fl < 0 || !parse_celsius(d, t))
+  if (!stable || fl < 0 || !parse_celsius(d, t))
     return;
   this->flow_ = fl;
   this->display_temp_ = t;

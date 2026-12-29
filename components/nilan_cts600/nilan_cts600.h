@@ -263,6 +263,7 @@ class NilanCTS600 : public Component, public uart::UARTDevice {
   std::map<std::string, std::string> info_;
   std::map<std::string, std::string> items_;  // every item seen, raw, to log changes
   std::set<std::string> seen_;  // items seen in the running scan
+  std::string last_top_candidate_;  // previous display read, see parse_top_display_()
   void prune_unseen_();
   float t15_{NAN};
   uint16_t t15_ad_{0};
