@@ -309,6 +309,22 @@ interval:
           call.set_transition_length(0);
           call.perform();
 
+# Fan level setting (the panel's flow level). Refused while listen only or read only.
+number:
+  - platform: template
+    name: "Fan level"
+    icon: mdi:fan
+    min_value: 1
+    max_value: 4
+    step: 1
+    mode: box
+    update_interval: 5s
+    lambda: |-
+      int f = id(nilan).flow();
+      return f < 0 ? NAN : (float) f;
+    set_action:
+      - lambda: id(nilan).set_flow((int) x);
+
 button:
   - platform: restart
     name: "Restart"
