@@ -8,15 +8,15 @@ An [ESPHome](https://esphome.io) external component that takes the place of the 
 |---|---|
 | Hardware | Running on one Nilan Comfort 300 (controller `6551720001`, software 1.31 / 0.92) since 29 Dec 2026, as its only panel |
 | Reading | Display, mode, fan level, status and the SHOW DATA list (T-probes, fan levels), in Danish and English menus |
-| Setting the fan level | Works on that unit |
-| Setpoint, mode, on/off | Pass the PC simulator; not yet tried on hardware (the mode select is in the ATOM package) |
+| Setting the fan level and mode | Work on that unit |
+| Setpoint, on/off | Pass the PC simulator; not yet tried on hardware |
 | Other CTS600 units | Untested. Reports and issues are welcome |
 
 Use at your own risk. After the first flash the device only listens and never transmits (see [Safety switches](#safety-switches)).
 
 ## Hardware
 
-The ready-made package is for an M5Stack **ATOM Lite** (C008) with the **Atomic RS485 Base** (A131). The base takes 6–24 V and switches the RS-485 direction itself, so it runs on the panel cable alone. Any ESP32 with an RS-485 transceiver works: see [Other boards](#other-boards).
+[`example.yaml`](example.yaml) is for an M5Stack **ATOM Lite** (C008) with the **Atomic RS485 Base** (A131). The base takes 6–24 V and switches the RS-485 direction itself, so it runs on the panel cable alone. Any ESP32 with an RS-485 transceiver works: see [Other boards](#other-boards).
 
 The panel cable has four wires. On the CTS600 controller board they go to connector CN6:
 
@@ -33,13 +33,13 @@ The panel's own plug (about 5 mm pitch) does not fit the base's 3.96 mm socket: 
 
 ## Quick start (ATOM Lite + RS485 Base)
 
-1. Copy [`example.yaml`](example.yaml), set the names, the T15 sensor (`room_temp_entity`) and the secrets.
+1. Copy [`example.yaml`](example.yaml) into your ESPHome folder. Set the names, the T15 sensor (`entity_id` of the `homeassistant` sensor) and the secrets, and drop the entities you don't want. Entity names set the Home Assistant entity IDs.
 2. Flash it once over USB, then over the air.
 3. Connect the base to the panel cable, with the original panel still connected and **Listen only** on: the *Display* sensor should follow the panel.
 4. Remove the original panel and switch **Listen only** off. *Controller online* should come on, with **Read only** still on.
 5. When everything reads correctly, switch **Read only** off to allow changes.
 
-The package [`packages/m5stack-atom-rs485.yaml`](packages/m5stack-atom-rs485.yaml) holds the board, the bus, the entities, the ATOM's LED (blue: listening, green: running the bus, red: no answer) and its button (next fan level). Everything device-level stays in your own config: name, Wi-Fi, API, OTA, logger.
+It is one self-contained file, as with ESPHome's built-in components: the component comes from this repository through `external_components`, and everything else (board, bus, entities, the ATOM's LED and button) is in your own config. Pin a release tag instead of `@main` for a device you don't want to change under you.
 
 ## Safety switches
 
@@ -54,7 +54,7 @@ The SHOW DATA scan reads the English (`SHOW DATA`) and Danish (`VIS DATA`) lists
 
 ## Other boards
 
-Add the component, a UART at 19200 8N2, and the entities you want:
+Use [`example.yaml`](example.yaml) and change the board and the UART pins; leave out the ATOM's LED and button. The minimum is the component, a UART at 19200 8N2, and the entities you want:
 
 ```yaml
 external_components:
@@ -97,6 +97,7 @@ switch:
 | `force_english` | true | Switch the menu language to English at start-up (refused in read only) |
 | `manual_timeout` | 30s | Pause after a raw key press before the macros resume |
 | `listen_only`, `read_only` | false | Start values when the switches below are not used |
+| `status_led` | | An RGB light: blue = listen only, green = running the bus, red = controller not answering |
 
 ### Platforms
 
@@ -111,6 +112,8 @@ All take `platform: nilan_cts600`, and each key takes the usual entity options (
 | `text_sensor` | `display` (rows joined by ` / `; its history shows every screen), `mode` (the raw word, also `OFF`), `status` (what the unit is doing in plain words: `Heat recovery` = bypass closed, `Cooling (bypass open)`; the raw word stays in `data`), `data` (the whole SHOW DATA list as one text), `led`, `controller` |
 | `binary_sensor` | `online`, `bypass_open` (from the panel LED: steady = bypass damper open) |
 | `button` | `set_menu_english`, `scan_data` |
+
+Action `nilan_cts600.next_fan_level` steps the fan level 1 → 4 → 1 (the ATOM button in `example.yaml`; refused while listen only or read only is on).
 
 In lambdas the hub (`id(nilan)`) also offers `flow()`, `set_flow(level)`, `set_thermostat(celsius)`, `set_mode("AUTO")`, `power_on()`, `power_off()`, `press(key)` and `is_listen_only()`; see `components/nilan_cts600/nilan_cts600.h`.
 
@@ -127,7 +130,7 @@ cd tests/nilan_cts600
 g++ -std=c++17 -I. -include cstring sim.cpp ../../components/nilan_cts600/nilan_cts600.cpp -o /tmp/nilan-sim && /tmp/nilan-sim
 ```
 
-CI runs it, plus an ESPHome build of the ATOM package, on every push.
+CI runs it, plus an ESPHome build of `example.yaml` (with every platform, `tests/build/ci.yaml`), on every push.
 
 ## Credits
 

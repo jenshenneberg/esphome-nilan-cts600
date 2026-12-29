@@ -82,6 +82,11 @@ class NilanCTS600 : public Component, public uart::UARTDevice {
   void set_flow(int level);         // 1..4
   void set_thermostat(int celsius); // 5..30
   void set_mode(const std::string &mode);  // AUTO / COOL / HEAT
+  // Next fan level, 1 -> 2 -> 3 -> 4 -> 1 (for a button on the device).
+  void next_flow() {
+    int f = this->flow();
+    this->set_flow(f < 1 || f >= 4 ? 1 : f + 1);
+  }
   void power_on();
   void power_off();
   void set_t15(float celsius);      // room temperature fed to the controller

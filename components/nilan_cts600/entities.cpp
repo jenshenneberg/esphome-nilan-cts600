@@ -173,5 +173,19 @@ void NilanModeSelect::control(size_t index) {
 }
 #endif
 
+#ifdef USE_LIGHT
+void NilanStatusLed::update() {
+  const int state = !this->parent_->is_online() ? 0 : this->parent_->is_listen_only() ? 1 : 2;
+  if (state == this->last_)
+    return;
+  this->last_ = state;
+  auto call = this->light_->turn_on();
+  call.set_transition_length(0);
+  call.set_brightness(0.3f);
+  call.set_rgb(state == 0 ? 1.0f : 0.0f, state == 2 ? 1.0f : 0.0f, state == 1 ? 1.0f : 0.0f);
+  call.perform();
+}
+#endif
+
 }  // namespace nilan_cts600
 }  // namespace esphome

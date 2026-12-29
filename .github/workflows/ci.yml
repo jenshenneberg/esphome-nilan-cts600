@@ -23,7 +23,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install esphome
-      - name: Use the local component
+      - name: Build example.yaml against this checkout
         run: |
-          sed -i 's#source: github://jenshenneberg/esphome-nilan-cts600@\${nilan_ref}#source:\n      type: local\n      path: ${{ github.workspace }}/components#' packages/m5stack-atom-rs485.yaml
-      - run: esphome compile tests/build/atom.yaml
+          sed 's#- source: github://jenshenneberg/esphome-nilan-cts600@main#- source:\n      type: local\n      path: ${{ github.workspace }}/components#' example.yaml > tests/build/example.yaml
+          esphome compile tests/build/ci.yaml

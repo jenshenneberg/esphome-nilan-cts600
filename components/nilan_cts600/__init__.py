@@ -7,8 +7,8 @@ address 3). Protocol reverse engineered by frodef/nilan-cts600-homeassistant.
 
 import esphome.codegen as cg
 import esphome.config_validation as cv
-from esphome import pins
-from esphome.components import sensor, uart
+from esphome import automation, pins
+from esphome.components import light, sensor, uart
 from esphome.const import CONF_ADDRESS, CONF_ID
 
 CODEOWNERS = []
@@ -26,9 +26,12 @@ CONF_MANUAL_TIMEOUT = "manual_timeout"
 CONF_LISTEN_ONLY = "listen_only"
 CONF_NILAN_CTS600_ID = "nilan_cts600_id"
 CONF_READ_ONLY = "read_only"
+CONF_STATUS_LED = "status_led"
+CONF_STATUS_LED_DRIVER_ID = "status_led_driver_id"
 
 nilan_ns = cg.esphome_ns.namespace("nilan_cts600")
 NilanCTS600 = nilan_ns.class_("NilanCTS600", cg.Component, uart.UARTDevice)
+NilanStatusLed = nilan_ns.class_("NilanStatusLed", cg.PollingComponent)
 
 # Platforms (sensor.py, switch.py, ...) refer to the hub with this key.
 HUB_SCHEMA = cv.Schema({cv.GenerateID(CONF_NILAN_CTS600_ID): cv.use_id(NilanCTS600)})
@@ -59,6 +62,10 @@ CONFIG_SCHEMA = (
             # Initial values. The listen_only / read_only switches replace them at boot.
             cv.Optional(CONF_LISTEN_ONLY, default=False): cv.boolean,
             cv.Optional(CONF_READ_ONLY, default=False): cv.boolean,
+            # An RGB light (e.g. the LED on an ATOM): blue = listen only, green = running the
+            # bus, red = controller not answering.
+            cv.Optional(CONF_STATUS_LED): cv.use_id(light.LightState),
+            cv.GenerateID(CONF_STATUS_LED_DRIVER_ID): cv.declare_id(NilanStatusLed),
         }
     )
     .extend(cv.COMPONENT_SCHEMA)
@@ -96,3 +103,18 @@ async def to_code(config):
     if CONF_T15_SENSOR in config:
         t15 = await cg.get_variable(config[CONF_T15_SENSOR])
         cg.add(var.set_t15_sensor(t15))
+    if CONF_STATUS_LED in config:
+        led = cg.new_Pvariable(config[CONF_STATUS_LED_DRIVER_ID])
+        await cg.register_component(led, {})
+        await cg.register_parented(led, var)
+        cg.add(led.set_light(await cg.get_variable(config[CONF_STATUS_LED])))
+        cg.add(led.set_update_interval(1000))
+
+
+# nilan_cts600.next_fan_level: fan level 1 -> 2 -> 3 -> 4 -> 1, e.g. from a button. Refused
+# while listen only or read only is on.
+automation.register_apply_action(
+    "nilan_cts600.next_fan_level",
+    automation.maybe_simple_id({cv.GenerateID(): cv.use_id(NilanCTS600)}),
+    automation.ApplyCall("next_flow()"),
+)

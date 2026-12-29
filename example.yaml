@@ -1,21 +1,28 @@
-# A complete device config: ATOM Lite + RS485 Base on the panel cable of a Nilan with a
-# CTS600 controller. Copy it, set the names and secrets, flash it over USB once.
+# Nilan with a CTS600 controller, run from an M5Stack ATOM Lite (C008) with an Atomic RS485
+# Base (A131) on the panel cable. A complete device config: copy it, set the names, the
+# room temperature entity and your secrets, and flash it over USB once.
+#
+# Other boards: change esp32/uart (and drop the ATOM LED and button); the nilan_cts600
+# parts stay the same. Every entity is optional: keep the ones you want.
+# Entity names set the Home Assistant entity IDs: choose them before the first flash.
 
 substitutions:
   name: nilan
   friendly_name: Nilan
-  room_temp_entity: sensor.living_room_temperature   # sent as T15 once the panel is gone
-  nilan_ref: main    # same as the package's ref below
-
-packages:
-  nilan:
-    url: https://github.com/jenshenneberg/esphome-nilan-cts600
-    ref: main          # or a release tag
-    files: [packages/m5stack-atom-rs485.yaml]
 
 esphome:
   name: ${name}
   friendly_name: ${friendly_name}
+
+esp32:
+  board: m5stack-atom
+  framework:
+    type: esp-idf
+
+# The component. Pin a release tag (@v0.3.0) instead of @main for a stable device.
+external_components:
+  - source: github://jenshenneberg/esphome-nilan-cts600@main
+    components: [nilan_cts600]
 
 logger:
   level: INFO
@@ -36,12 +43,125 @@ wifi:
 
 captive_portal:
 
+# Atomic RS485 Base: RX GPIO22, TX GPIO19 (as printed on the base); it switches direction
+# itself and takes the panel cable's 12 V. No answer: swap A/B first, then RX/TX.
+uart:
+  id: nilan_bus
+  rx_pin: GPIO22
+  tx_pin: GPIO19
+  baud_rate: 19200
+  data_bits: 8
+  parity: NONE
+  stop_bits: 2
+
+nilan_cts600:
+  id: nilan
+  uart_id: nilan_bus
+  force_english: false   # use the "Set menu language to English" button instead
+  t15_sensor: room_temperature
+  status_led: atom_led   # blue = listen only, green = running the bus, red = no answer
+
+switch:
+  # Both start ON on a new device: it only listens. Switch Listen only off once the original
+  # panel is off the cable, then Read only off to allow changes.
+  - platform: nilan_cts600
+    listen_only:
+      name: "Listen only"
+    read_only:
+      name: "Read only"
+
+select:
+  - platform: nilan_cts600
+    mode:
+      name: "Mode"   # Auto / Cooling / Heating
+
+number:
+  - platform: nilan_cts600
+    fan_level:
+      name: "Fan level"
+      mode: box
+
 sensor:
+  # Sent to the controller as T15 (room temperature) once the original panel, which holds
+  # the T15 probe, is gone.
+  - platform: homeassistant
+    id: room_temperature
+    entity_id: sensor.living_room_temperature
+    internal: true
+  - platform: nilan_cts600
+    display_temperature:
+      name: "Display temperature"
+    panel_room_temperature:
+      name: "Panel room temperature"
+      disabled_by_default: true   # only set in listen only (the original panel's T15)
+    # Probes from the SHOW DATA list; the ones a Comfort 300 shows. Others: t1 ... t16.
+    t15:
+      name: "Room temperature (T15)"
+    t2:
+      name: "Supply air (T2)"
+    t3:
+      name: "Extract air (T3)"
+    t4:
+      name: "Outlet air (T4)"
+    t8:
+      name: "Fresh air (T8)"
+    supply_fan_level:
+      name: "Supply fan level"
+    extract_fan_level:
+      name: "Extract fan level"
+    bus_frames:
+      name: "Bus frames"
+    bus_crc_errors:
+      name: "Bus CRC errors"
+    panel_key_presses:
+      name: "Panel key presses"
   - platform: wifi_signal
     name: "Wi-Fi signal"
   - platform: uptime
     name: "Uptime"
 
+text_sensor:
+  - platform: nilan_cts600
+    status:
+      name: "Status"   # what the unit is doing, e.g. "Heat recovery"; Mode is what you chose
+    controller:
+      name: "Controller"
+    display:
+      name: "Display"
+      disabled_by_default: true   # both rows of the display; changes several times a second
+    data:
+      name: "Data"
+      disabled_by_default: true   # the whole SHOW DATA list; the sensors above carry the values
+
+binary_sensor:
+  - platform: nilan_cts600
+    online:
+      name: "Controller online"
+    bypass_open:
+      name: "Bypass open"
+  # ATOM button: next fan level. Refused while listen only or read only is on.
+  - platform: gpio
+    pin:
+      number: GPIO39
+      inverted: true
+    id: atom_button
+    internal: true
+    on_click:
+      - nilan_cts600.next_fan_level
+
 button:
+  - platform: nilan_cts600
+    set_menu_english:
+      name: "Set menu language to English"
   - platform: restart
     name: "Restart"
+
+# ATOM LED, driven by status_led above.
+light:
+  - platform: esp32_rmt_led_strip
+    id: atom_led
+    pin: GPIO27
+    num_leds: 1
+    chipset: SK6812
+    channel_colors: GRB
+    internal: true

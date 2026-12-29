@@ -1114,8 +1114,9 @@ void NilanCTS600::handle_sniffed_(const std::vector<uint8_t> &f) {
       if (addr == REG_KEYS) {
         if (v != 0 && this->last_panel_key_ == 0)
           this->panel_key_presses_++;
-        if (v != this->last_panel_key_)
+        if (v != this->last_panel_key_) {
           ESP_LOGD(TAG, "Panel key bitmap 0x%02X", v);
+        }
         this->last_panel_key_ = v;
       } else if (addr == REG_T15) {
         this->panel_t15_ = ad_to_celsius(v);

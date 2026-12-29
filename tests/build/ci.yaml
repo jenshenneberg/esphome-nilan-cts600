@@ -1,0 +1,14 @@
+# CI build: example.yaml (copied here by the workflow, pointed at this checkout) plus the
+# entities it leaves out, so every platform compiles. Secrets: dummy values in secrets.yaml.
+packages:
+  example: !include example.yaml
+
+number:
+  - platform: nilan_cts600
+    setpoint:
+      name: "Setpoint"
+
+button:
+  - platform: nilan_cts600
+    scan_data:
+      name: "Scan data"

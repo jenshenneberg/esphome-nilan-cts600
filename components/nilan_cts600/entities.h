@@ -32,6 +32,9 @@
 #ifdef USE_SELECT
 #include "esphome/components/select/select.h"
 #endif
+#ifdef USE_LIGHT
+#include "esphome/components/light/light_state.h"
+#endif
 
 namespace esphome {
 namespace nilan_cts600 {
@@ -144,6 +147,19 @@ class NilanModeSelect : public select::Select, public PollingComponent, public P
 
  protected:
   void control(size_t index) override;
+};
+#endif
+
+#ifdef USE_LIGHT
+// Status LED: blue = listen only, green = running the bus, red = controller not answering.
+class NilanStatusLed : public PollingComponent, public Parented<NilanCTS600> {
+ public:
+  void set_light(light::LightState *light) { this->light_ = light; }
+  void update() override;
+
+ protected:
+  light::LightState *light_{nullptr};
+  int last_{-1};
 };
 #endif
 
