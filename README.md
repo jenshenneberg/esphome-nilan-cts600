@@ -94,6 +94,8 @@ switch:
 | `poll_interval` | 200ms | Panel poll rate |
 | `response_timeout` | 200ms | |
 | `scan_interval` | 60s | How often the SHOW DATA list is read (view only) |
+| `precise_interval` | 10s | How often the sensor registers are read for the `tN_precise` sensors |
+| `sensor_probe_interval` | 0s (off) | Experimental: log the 16 raw sensor registers this often |
 | `force_english` | true | Switch the menu language to English at start-up (refused in read only) |
 | `manual_timeout` | 30s | Pause after a raw key press before the macros resume |
 | `listen_only`, `read_only` | false | Start values when the switches below are not used |
@@ -108,7 +110,7 @@ All take `platform: nilan_cts600`, and each key takes the usual entity options (
 | `switch` | `listen_only`, `read_only` (both `restore_mode: RESTORE_DEFAULT_ON`) |
 | `select` | `mode`: `Auto`, `Cooling`, `Heating` (read from the top display; set through the mode menu) |
 | `number` | `fan_level` (1–4), `setpoint` (5–30 °C, read once a minute) |
-| `sensor` | `display_temperature`, `t1` … `t16` (probes from the SHOW DATA list; which ones exist depends on the unit), `supply_fan_level`, `extract_fan_level`, `panel_room_temperature` and `panel_key_presses` (listen only), `bus_frames`, `bus_crc_errors` |
+| `sensor` | `display_temperature`, `t1` … `t16` (probes from the SHOW DATA list; which ones exist depends on the unit), `t1_precise` … `t16_precise` (the same probes with two decimals, see below), `supply_fan_level`, `extract_fan_level`, `panel_room_temperature` and `panel_key_presses` (listen only), `bus_frames`, `bus_crc_errors` |
 | `text_sensor` | `display` (rows joined by ` / `; its history shows every screen), `mode` (the raw word, also `OFF`), `status` (what the unit is doing in plain words: `Heat recovery` = bypass closed, `Cooling (bypass open)`; the raw word stays in `data`), `data` (the whole SHOW DATA list as one text), `led`, `controller` |
 | `binary_sensor` | `online`, `bypass_open` (from the panel LED: steady = bypass damper open) |
 | `button` | `set_menu_english`, `scan_data` |
@@ -116,6 +118,10 @@ All take `platform: nilan_cts600`, and each key takes the usual entity options (
 Action `nilan_cts600.next_fan_level` steps the fan level 1 → 4 → 1 (the ATOM button in `example.yaml`; refused while listen only or read only is on).
 
 In lambdas the hub (`id(nilan)`) also offers `flow()`, `set_flow(level)`, `set_thermostat(celsius)`, `set_mode("AUTO")`, `power_on()`, `power_off()`, `press(key)` and `is_listen_only()`; see `components/nilan_cts600/nilan_cts600.h`.
+
+### Temperatures with decimals
+
+SHOW DATA gives whole degrees. The `tN_precise` sensors read the controller's input registers instead (function 0x04, registers 0–15 = T1–T16, hundredths of a degree), as found by [jasuomi/cts600](https://github.com/jasuomi/cts600). The controller sends only the low byte of each value, which fixes it only to one of a series 2.56 °C apart. The component picks the candidate within 0.6 °C of the whole-degree SHOW DATA value, then follows the nearest candidate to the previous reading, and anchors again if it drifts more than 1.5 °C from the menu value. So a `tN_precise` sensor needs its probe in SHOW DATA, and stays unknown until the first scan. Checked on a Comfort 300 (controller sw 131) on 1 Jan 2027: T2, T3, T4, T8 and T15 matched the menu values, and T15 matched the value sent to the controller within 0.03 °C. The real resolution is set by the controller's A/D converter, probably about 0.1 °C.
 
 ## Protocol in short
 

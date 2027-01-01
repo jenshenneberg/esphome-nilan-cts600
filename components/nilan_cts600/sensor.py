@@ -53,6 +53,15 @@ SENSORS = {
     "panel_key_presses": (_counter, "SENSOR_PANEL_KEY_PRESSES", ""),
 }
 SENSORS.update({p: (_temp, "SENSOR_PROBE", p.upper()) for p in PROBES})
+# The same probes with two decimals, read from the controller's input registers and anchored
+# on the whole-degree SHOW DATA value (so the probe must appear in SHOW DATA).
+_precise = sensor.sensor_schema(
+    unit_of_measurement=UNIT_CELSIUS,
+    accuracy_decimals=2,
+    device_class=DEVICE_CLASS_TEMPERATURE,
+    state_class=STATE_CLASS_MEASUREMENT,
+)
+SENSORS.update({f"{p}_precise": (_precise, "SENSOR_PRECISE_PROBE", p.upper()) for p in PROBES})
 
 CONFIG_SCHEMA = (
     HUB_SCHEMA.extend({cv.GenerateID(): cv.declare_id(NilanSensors)})

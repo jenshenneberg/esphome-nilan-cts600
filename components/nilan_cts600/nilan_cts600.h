@@ -60,6 +60,10 @@ class NilanCTS600 : public Component, public uart::UARTDevice {
   // Experimental: read input registers 0x0000-0x000F (T1..T16, hundredths of a degree) this
   // often and log the raw words. 0 = off.
   void set_sensor_probe_interval(uint32_t ms) { this->sensor_probe_interval_ = ms; }
+  // How often the sensor registers are read for the precise temperatures (default 10 s).
+  void set_precise_interval(uint32_t ms) { this->precise_interval_ = ms; }
+  // Called by the sensor platform for each precise temperature it publishes ("T2" etc.).
+  void want_precise(const std::string &name);
   void set_force_english(bool b) { this->force_english_ = b; }
   void set_manual_timeout(uint32_t ms) { this->manual_timeout_ = ms; }
   // Listen only: never transmit; decode the original panel's traffic instead.
@@ -137,6 +141,8 @@ class NilanCTS600 : public Component, public uart::UARTDevice {
   std::string display_text(const std::string &sep = " / ") const;
   // Values collected from the SHOW DATA (Danish: VIS DATA) menu.
   float temperature(const std::string &name) const;  // e.g. "T5"; NAN if unknown
+  // Same probe with two decimals, from the input registers; NAN until anchored.
+  float precise_temperature(const std::string &name) const;
   float flow_value(const std::string &name) const;   // e.g. "INLET"; NAN if unknown
   std::string show_data_summary() const;
   std::string product() const { return proto::latin1_to_utf8(this->product_); }
@@ -201,6 +207,11 @@ class NilanCTS600 : public Component, public uart::UARTDevice {
   uint32_t t15_interval_{60000};
   uint32_t sensor_probe_interval_{0};
   uint32_t last_sensor_probe_{0};
+  uint32_t precise_interval_{10000};
+  uint16_t precise_wanted_{0};  // bit n = T(n+1)
+  uint16_t precise_valid_{0};
+  std::array<int32_t, 16> precise_{};  // hundredths of a degree
+  void handle_sensor_registers_(const uint8_t *data, uint8_t bytes);
   uint32_t manual_timeout_{30000};
   bool force_english_{true};
   bool english_explicit_{false};

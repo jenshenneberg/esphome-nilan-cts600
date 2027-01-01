@@ -181,7 +181,8 @@ void NilanCTS600::loop() {
   }
 
   // 6b. Experimental: raw sensor registers (FC4, T1..T16), only logged for now.
-  if (this->sensor_probe_interval_ != 0 && now - this->last_sensor_probe_ >= this->sensor_probe_interval_) {
+  const uint32_t sensor_interval = this->precise_wanted_ != 0 ? this->precise_interval_ : this->sensor_probe_interval_;
+  if (sensor_interval != 0 && now - this->last_sensor_probe_ >= sensor_interval) {
     this->req_.push_back(Request{FC_READ_INPUT, 0x0000, {16}});
     this->last_sensor_probe_ = now;
     return;
@@ -262,6 +263,7 @@ void NilanCTS600::on_timeout_() {
   if (this->consecutive_timeouts_ == 10) {
     ESP_LOGW(TAG, "Controller not answering (check A/B wiring, power, address)");
     this->online_ = false;
+    this->precise_valid_ = 0;  // anchor again once it answers
     this->initialized_ = false;
     this->req_.clear();
     this->steps_.clear();
@@ -304,6 +306,7 @@ void NilanCTS600::handle_frame_(const std::vector<uint8_t> &f) {
       break;
     }
     case FC_READ_INPUT:
+      this->handle_sensor_registers_(&f[3], f[2]);
       if (this->sensor_probe_interval_ != 0) {
         // Raw words, register n = T(n+1). Hundredths of a degree; some controllers send
         // only the low byte (high byte 0), see jasuomi/cts600.
@@ -557,6 +560,74 @@ std::string NilanCTS600::led() const {
 float NilanCTS600::temperature(const std::string &name) const {
   auto it = this->temps_.find(name);
   return it == this->temps_.end() ? NAN : (float) it->second;
+}
+
+// ---------------------------------------------------------------------------
+// precise temperatures (input registers 0x0000-0x000F = T1..T16)
+// ---------------------------------------------------------------------------
+//
+// The registers hold hundredths of a degree, but this controller sends only the low byte
+// (the high byte is 0; seen on sw 131 and, by jasuomi/cts600, on fw 1.22). A low byte fixes
+// the value only to one of a series 2.56 degrees apart. The right one is picked by anchoring
+// on the whole-degree SHOW DATA value, then by following the previous reading. If the
+// high byte is ever non-zero, the word is taken as a full signed value.
+
+static const int32_t WRAP = 256;
+static const int32_t ANCHOR_TOLERANCE = 60;   // first anchoring: within 0.6 degrees
+static const int32_t RECHECK_TOLERANCE = 150; // later: re-anchor if 1.5 degrees off the menu
+
+static int32_t nearest_candidate(uint8_t low, int32_t reference) {
+  int32_t k = (int32_t) std::lround((double) (reference - low) / WRAP);
+  return low + k * WRAP;
+}
+
+void NilanCTS600::want_precise(const std::string &name) {
+  if (name.size() < 2 || name[0] != 'T')
+    return;
+  int n = std::atoi(name.c_str() + 1);
+  if (n >= 1 && n <= 16)
+    this->precise_wanted_ |= 1u << (n - 1);
+}
+
+float NilanCTS600::precise_temperature(const std::string &name) const {
+  int n = name.size() >= 2 && name[0] == 'T' ? std::atoi(name.c_str() + 1) : 0;
+  if (n < 1 || n > 16 || !this->online_ || !(this->precise_valid_ & (1u << (n - 1))))
+    return NAN;
+  return this->precise_[n - 1] / 100.0f;
+}
+
+void NilanCTS600::handle_sensor_registers_(const uint8_t *data, uint8_t bytes) {
+  for (int i = 0; i < 16 && 2 * i + 1 < bytes; i++) {
+    const uint16_t bit = 1u << i;
+    if (!(this->precise_wanted_ & bit))
+      continue;
+    const uint8_t hi = data[2 * i], lo = data[2 * i + 1];
+    const float menu = this->temperature("T" + std::to_string(i + 1));
+    const bool have_menu = !std::isnan(menu);
+    const int32_t anchor = have_menu ? (int32_t) std::lround(menu * 100) : 0;
+    int32_t v;
+    if (hi != 0) {
+      v = (int16_t) ((hi << 8) | lo);  // a full value
+    } else if (this->precise_valid_ & bit) {
+      v = nearest_candidate(lo, this->precise_[i]);
+      if (have_menu && std::abs(v - anchor) > RECHECK_TOLERANCE) {
+        ESP_LOGW(TAG, "T%d: %.2f is %.1f degrees off the menu value %d, anchoring again", i + 1, v / 100.0f,
+                 std::abs(v - anchor) / 100.0f, anchor / 100);
+        v = nearest_candidate(lo, anchor);
+      }
+    } else {
+      if (!have_menu)
+        continue;  // wait for the SHOW DATA scan
+      v = nearest_candidate(lo, anchor);
+      if (std::abs(v - anchor) > ANCHOR_TOLERANCE) {
+        ESP_LOGW(TAG, "T%d: low byte %u fits no value near the menu value %d", i + 1, lo, anchor / 100);
+        continue;
+      }
+      ESP_LOGI(TAG, "T%d anchored: %.2f (menu %d)", i + 1, v / 100.0f, anchor / 100);
+    }
+    this->precise_[i] = v;
+    this->precise_valid_ |= bit;
+  }
 }
 
 float NilanCTS600::flow_value(const std::string &name) const {

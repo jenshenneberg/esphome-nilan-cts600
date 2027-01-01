@@ -44,6 +44,7 @@ enum SensorKind : uint8_t {
   SENSOR_DISPLAY_TEMPERATURE,
   SENSOR_PANEL_ROOM_TEMPERATURE,
   SENSOR_PROBE,  // a T-probe from the SHOW DATA list, by name ("T2")
+  SENSOR_PRECISE_PROBE,  // the same probe with decimals, from the input registers
   SENSOR_FLOW,   // a fan level from the SHOW DATA list, by item name ("INLET")
   SENSOR_BUS_FRAMES,
   SENSOR_BUS_CRC_ERRORS,
@@ -52,7 +53,11 @@ enum SensorKind : uint8_t {
 
 class NilanSensors : public PollingComponent, public Parented<NilanCTS600> {
  public:
-  void add(SensorKind kind, const std::string &arg, sensor::Sensor *s) { this->items_.push_back({kind, arg, s}); }
+  void add(SensorKind kind, const std::string &arg, sensor::Sensor *s) {
+    this->items_.push_back({kind, arg, s});
+    if (kind == SENSOR_PRECISE_PROBE)
+      this->parent_->want_precise(arg);
+  }
   void update() override;
 
  protected:

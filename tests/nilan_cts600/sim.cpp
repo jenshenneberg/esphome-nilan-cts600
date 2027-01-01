@@ -159,6 +159,14 @@ struct SimController : esphome::uart::Bus {
       reply(f);
     } else if (fc == FC_READ_HOLDING) {
       reply({3, 3, 2, 0, 0});
+    } else if (fc == FC_READ_INPUT) {
+      // Sensor registers T1..T16 in hundredths, low byte only (as the real controller).
+      std::vector<uint8_t> f{3, FC_READ_INPUT, 32};
+      for (int i = 0; i < 16; i++) {
+        f.push_back(0);
+        f.push_back((uint8_t) (precise[i] & 0xFF));
+      }
+      reply(f);
     } else if (fc == FC_PRESET_SINGLE) {
       reply(std::vector<uint8_t>(req.begin(), req.end() - 2));
     } else if (fc == FC_WI_RO_REGS) {
@@ -191,6 +199,8 @@ struct SimController : esphome::uart::Bus {
     }
   }
   uint16_t t15_ad = 0;
+  // Matches the SHOW DATA values T1 4, T2 19, T5 -3.
+  int32_t precise[16] = {412, 1937, 0, 0, -287};
 };
 
 static void run(NilanCTS600 &n, int ms) {
@@ -213,6 +223,9 @@ static int scenario(bool echo, int drop, bool coil) {
   n.setup();
   int fails = 0;
   n.set_t15(21.5f);
+  n.want_precise("T1");
+  n.want_precise("T2");
+  n.want_precise("T5");
   run(n, 60000);
   fails += check(n.is_online(), "online");
   fails += check(n.product() == "6551720001", "product from slave id");
@@ -225,6 +238,16 @@ static int scenario(bool echo, int drop, bool coil) {
   fails += check(sim.t15_ad == celsius_to_ad(21.5f), "T15 sent");
   fails += check(n.led() == "on", "LED");
   fails += check(n.display_temperature() == (coil ? 21 : 24), "display temperature kept apart from setpoint");
+  fails += check(std::fabs(n.precise_temperature("T1") - 4.12f) < 0.001f &&
+                     std::fabs(n.precise_temperature("T2") - 19.37f) < 0.001f &&
+                     std::fabs(n.precise_temperature("T5") + 2.87f) < 0.001f,
+                 "precise temperatures anchored (low byte only)");
+  fails += check(std::isnan(n.precise_temperature("T3")), "precise T3 not wanted, not published");
+  for (int step = 0; step < 6; step++) {  // T1 4.12 -> 5.32, across the 5.12 wrap
+    sim.precise[0] += 20;
+    run(n, 11000);
+  }
+  fails += check(std::fabs(n.precise_temperature("T1") - 5.32f) < 0.001f, "precise value followed across a wrap");
   for (float bad : {0.0f, -127.0f, 85.0f, NAN}) {
     n.set_t15(bad);
     run(n, 2000);

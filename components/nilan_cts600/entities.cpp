@@ -28,6 +28,9 @@ void NilanSensors::update() {
       case SENSOR_PROBE:
         v = n->temperature(it.arg);
         break;
+      case SENSOR_PRECISE_PROBE:
+        v = n->precise_temperature(it.arg);
+        break;
       case SENSOR_FLOW:
         v = n->flow_value(it.arg);
         break;
