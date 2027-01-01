@@ -10,6 +10,9 @@
 
 int g_verbose = 0;
 static uint32_t g_now = 0;
+// Own generator, so the dropped frames are the same on every platform (rand() differs).
+static uint32_t g_seed = 1;
+static int sim_rand() { g_seed = g_seed * 1103515245u + 12345u; return (g_seed >> 16) & 0x7FFF; }
 namespace esphome { uint32_t millis() { return g_now; } }
 
 using namespace esphome::nilan_cts600;
@@ -137,7 +140,7 @@ struct SimController : esphome::uart::Bus {
 
   void reply(std::vector<uint8_t> f) {
     append_crc(f);
-    if (rand() % 100 < drop_pct) return;
+    if (sim_rand() % 100 < drop_pct) return;
     for (auto b : f) out.push_back(b);
     if (tap) for (auto b : f) tap->push_back(b);
   }
@@ -178,7 +181,7 @@ struct SimController : esphome::uart::Bus {
       } else if (addr == 0x2A) {
         t15_ad = val;
       }
-      int r = rand() % 10;
+      int r = sim_rand() % 10;
       if (r < 2) {  // LED bits
         reply({3, FC_WI_RO_BITS, 0x01, 0x00, 0x00, 0x01, 0x00, 0x01, (uint8_t) (power ? 1 : 0)});
       } else {
@@ -250,6 +253,7 @@ static int scenario(bool echo, int drop, bool coil) {
     sim.precise[0] += 20;
     run(n, 11000);
   }
+  run(n, 30000);  // with dropped frames a SHOW DATA scan can delay the last register read
   fails += check(std::fabs(n.precise_temperature("T1") - 5.32f) < 0.001f, "precise value followed across a wrap");
   for (float bad : {0.0f, -127.0f, 85.0f, NAN}) {
     n.set_t15(bad);
@@ -403,7 +407,8 @@ static int read_only_scenario() {
 
 int main(int argc, char **argv) {
   g_verbose = argc > 1;
-  srand(1);
+  const char *seed = getenv("SIM_SEED");
+  g_seed = seed ? (uint32_t) atoi(seed) : 1;
   int fails = 0;
   for (bool coil : {true, false}) {
     fails += scenario(false, 0, coil);
