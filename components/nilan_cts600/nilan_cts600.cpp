@@ -612,7 +612,7 @@ void NilanCTS600::handle_sensor_registers_(const uint8_t *data, uint8_t bytes) {
       v = nearest_candidate(lo, this->precise_[i]);
       if (have_menu && std::abs(v - anchor) > RECHECK_TOLERANCE) {
         ESP_LOGW(TAG, "T%d: %.2f is %.1f degrees off the menu value %d, anchoring again", i + 1, v / 100.0f,
-                 std::abs(v - anchor) / 100.0f, anchor / 100);
+                 std::abs(v - anchor) / 100.0f, (int) (anchor / 100));
         v = nearest_candidate(lo, anchor);
       }
     } else {
@@ -620,10 +620,10 @@ void NilanCTS600::handle_sensor_registers_(const uint8_t *data, uint8_t bytes) {
         continue;  // wait for the SHOW DATA scan
       v = nearest_candidate(lo, anchor);
       if (std::abs(v - anchor) > ANCHOR_TOLERANCE) {
-        ESP_LOGW(TAG, "T%d: low byte %u fits no value near the menu value %d", i + 1, lo, anchor / 100);
+        ESP_LOGW(TAG, "T%d: low byte %u fits no value near the menu value %d", i + 1, lo, (int) (anchor / 100));
         continue;
       }
-      ESP_LOGI(TAG, "T%d anchored: %.2f (menu %d)", i + 1, v / 100.0f, anchor / 100);
+      ESP_LOGI(TAG, "T%d anchored: %.2f (menu %d)", i + 1, v / 100.0f, (int) (anchor / 100));
     }
     this->precise_[i] = v;
     this->precise_valid_ |= bit;
