@@ -6,11 +6,13 @@ An [ESPHome](https://esphome.io) external component that takes the place of the 
 
 | What | State |
 |---|---|
-| Hardware | Running on one Nilan Comfort 300 (controller `6551720001`, software 1.31 / 0.92) since 29 Dec 2026, as its only panel |
-| Reading | Display, mode, fan level, status and the SHOW DATA list (T-probes, fan levels), in Danish and English menus |
+| Hardware | In daily use on one Nilan Comfort 300 (controller `6551720001`, software 1.31 / 0.92) since 29 Dec 2026, as its only panel, on an M5Stack ATOM Lite with the Atomic RS485 Base. It runs that unit's ventilation from Home Assistant |
+| Reading | Display, mode, fan level, status and the SHOW DATA list (T-probes, fan levels), in Danish and English menus: work on that unit |
 | Setting the fan level and mode | Work on that unit |
+| Menu language | Switching to English works on that unit |
+| Temperatures with decimals | T3, T4, T8 and T15 work on that unit. Its T2 register is empty, so `t2_precise` stays unknown there (see [Temperatures with decimals](#temperatures-with-decimals)) |
 | Setpoint, on/off | Pass the PC simulator; not yet tried on hardware |
-| Other CTS600 units | Untested. Reports and issues are welcome |
+| Other CTS600 units | Not tried yet. A Comfort 300 EC is next. Reports and issues are welcome |
 
 Use at your own risk. After the first flash the device only listens and never transmits (see [Safety switches](#safety-switches)).
 
@@ -121,7 +123,9 @@ In lambdas the hub (`id(nilan)`) also offers `flow()`, `set_flow(level)`, `set_t
 
 ### Temperatures with decimals
 
-SHOW DATA gives whole degrees. The `tN_precise` sensors read the controller's input registers instead (function 0x04, registers 0–15 = T1–T16, hundredths of a degree), as found by [jasuomi/cts600](https://github.com/jasuomi/cts600). The controller sends only the low byte of each value, which fixes it only to one of a series 2.56 °C apart. The component picks the candidate within 0.6 °C of the whole-degree SHOW DATA value, then follows the nearest candidate to the previous reading, and anchors again if it drifts more than 1.5 °C from the menu value. So a `tN_precise` sensor needs its probe in SHOW DATA, and stays unknown until the first scan. Checked on a Comfort 300 (controller sw 131) on 1 Jan 2027: T2, T3, T4, T8 and T15 matched the menu values, and T15 matched the value sent to the controller within 0.03 °C. The real resolution is set by the controller's A/D converter, probably about 0.1 °C.
+SHOW DATA gives whole degrees. The `tN_precise` sensors read the controller's input registers instead (function 0x04, registers 0–15 = T1–T16, hundredths of a degree), as found by [jasuomi/cts600](https://github.com/jasuomi/cts600). The controller sends only the low byte of each value, which fixes it only to one of a series 2.56 °C apart. The component picks the candidate within 0.6 °C of the whole-degree SHOW DATA value, then follows the nearest candidate to the previous reading, and anchors again if it drifts more than 1.5 °C from the menu value. So a `tN_precise` sensor needs its probe in SHOW DATA, and stays unknown until the first scan. Not every probe has a register: a register the controller doesn't fill reads 0x0000, and its sensor stays unknown until the register holds a non-zero word. Before that rule, such a register showed the multiple of 2.56 nearest the menu value (20.48 for a supply air of 21 °C).
+
+Checked on a Comfort 300 (controller sw 131), 1 Jan 2027: T3, T4, T8 and T15 follow the menu values smoothly (within ±0.6 °C, as expected next to whole degrees), and T15 matched the value sent to the controller within 0.03 °C. T2's register is empty on that unit; the supply air may be in another register (T7 held a plausible value in one raw read), not confirmed yet. The real resolution is set by the controller's A/D converter, probably about 0.1 °C.
 
 ## Protocol in short
 

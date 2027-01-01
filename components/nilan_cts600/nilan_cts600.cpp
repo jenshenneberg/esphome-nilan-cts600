@@ -602,6 +602,13 @@ void NilanCTS600::handle_sensor_registers_(const uint8_t *data, uint8_t bytes) {
     if (!(this->precise_wanted_ & bit))
       continue;
     const uint8_t hi = data[2 * i], lo = data[2 * i + 1];
+    // A register the controller does not fill reads 0x0000. Its low byte alone would "anchor" to
+    // the multiple of 2.56 nearest the menu value (e.g. 20.48), so wait for a non-zero word first.
+    if (!(this->precise_live_ & bit)) {
+      if (hi == 0 && lo == 0)
+        continue;
+      this->precise_live_ |= bit;
+    }
     const float menu = this->temperature("T" + std::to_string(i + 1));
     const bool have_menu = !std::isnan(menu);
     const int32_t anchor = have_menu ? (int32_t) std::lround(menu * 100) : 0;

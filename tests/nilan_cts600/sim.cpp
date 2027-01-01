@@ -75,9 +75,9 @@ struct SimController : esphome::uart::Bus {
       case SHOWDATA_TITLE: r0 = pad(en ? "SHOW" : "VIS"); r1 = pad("DATA"); break;
       case SHOWDATA: {
         static const char *sd[][2] = {{"STATUS", "HEATING"}, {"OUTDOOR", "T1   4\xDF" "C"}, {"SUPPLY", "T2  19\xDF" "C"},
-                                      {"EXTRACT", "T5  -3\xDF" "C"}, {"INLET", "FLOW   2"}, {"SOFTWARE", "1.31"}};
+                                      {"EXTRACT", "T5  -3\xDF" "C"}, {"EXHAUST", "T4  21\xDF" "C"}, {"INLET", "FLOW   2"}, {"SOFTWARE", "1.31"}};
         r0 = pad(sd[sd_idx][0]); r1 = pad(sd[sd_idx][1]);
-        if (!en && sd_idx == 5) r0 = pad("PROGRAM");  // one Danish-only name, to test pruning
+        if (!en && sd_idx == 6) r0 = pad("PROGRAM");  // one Danish-only name, to test pruning
         break;
       }
     }
@@ -128,7 +128,7 @@ struct SimController : esphome::uart::Bus {
         else if (k == 0x01) screen = TOP;
         break;
       case SHOWDATA:
-        if (k == 0x04 && sd_idx < 5) sd_idx++;
+        if (k == 0x04 && sd_idx < 6) sd_idx++;
         else if (k == 0x02 && sd_idx > 0) sd_idx--;
         else if (k == 0x01) screen = SHOWDATA_TITLE;
         break;
@@ -226,6 +226,7 @@ static int scenario(bool echo, int drop, bool coil) {
   n.want_precise("T1");
   n.want_precise("T2");
   n.want_precise("T5");
+  n.want_precise("T4");  // in SHOW DATA, but its register is empty (0x0000)
   run(n, 60000);
   fails += check(n.is_online(), "online");
   fails += check(n.product() == "6551720001", "product from slave id");
@@ -243,6 +244,8 @@ static int scenario(bool echo, int drop, bool coil) {
                      std::fabs(n.precise_temperature("T5") + 2.87f) < 0.001f,
                  "precise temperatures anchored (low byte only)");
   fails += check(std::isnan(n.precise_temperature("T3")), "precise T3 not wanted, not published");
+  fails += check(n.temperature("T4") == 21 && std::isnan(n.precise_temperature("T4")),
+                 "precise T4 with an empty register, not published");
   for (int step = 0; step < 6; step++) {  // T1 4.12 -> 5.32, across the 5.12 wrap
     sim.precise[0] += 20;
     run(n, 11000);

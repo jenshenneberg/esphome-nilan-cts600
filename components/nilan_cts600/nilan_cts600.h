@@ -210,6 +210,7 @@ class NilanCTS600 : public Component, public uart::UARTDevice {
   uint32_t precise_interval_{10000};
   uint16_t precise_wanted_{0};  // bit n = T(n+1)
   uint16_t precise_valid_{0};
+  uint16_t precise_live_{0};  // registers that have held a non-zero word: an empty one is never published
   std::array<int32_t, 16> precise_{};  // hundredths of a degree
   void handle_sensor_registers_(const uint8_t *data, uint8_t bytes);
   uint32_t manual_timeout_{30000};
