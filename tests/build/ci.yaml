@@ -12,3 +12,11 @@ button:
   - platform: nilan_cts600
     scan_data:
       name: "Scan data"
+
+sensor:
+  - platform: nilan_cts600
+    t2_precise:
+      name: "Supply air (T2) precise"
+      register: 7   # supply probe on T7, as on the Comfort 300 this was written for
+    t3_precise:
+      name: "Extract air (T3) precise"

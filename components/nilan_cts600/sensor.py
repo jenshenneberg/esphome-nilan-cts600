@@ -55,12 +55,15 @@ SENSORS = {
 SENSORS.update({p: (_temp, "SENSOR_PROBE", p.upper()) for p in PROBES})
 # The same probes with two decimals, read from the controller's input registers and anchored
 # on the whole-degree SHOW DATA value (so the probe must appear in SHOW DATA).
+# `register` (1-16, T-numbering) reads the value from another input register, for units where
+# the probe sits on another input (e.g. supply air on T7 while SHOW DATA calls it T2).
+CONF_REGISTER = "register"
 _precise = sensor.sensor_schema(
     unit_of_measurement=UNIT_CELSIUS,
     accuracy_decimals=2,
     device_class=DEVICE_CLASS_TEMPERATURE,
     state_class=STATE_CLASS_MEASUREMENT,
-)
+).extend({cv.Optional(CONF_REGISTER): cv.int_range(min=1, max=16)})
 SENSORS.update({f"{p}_precise": (_precise, "SENSOR_PRECISE_PROBE", p.upper()) for p in PROBES})
 
 CONFIG_SCHEMA = (
@@ -78,3 +81,6 @@ async def to_code(config):
         if key in config:
             sens = await sensor.new_sensor(config[key])
             cg.add(var.add(getattr(SensorKind, kind), arg, sens))
+            if CONF_REGISTER in config[key]:
+                hub = await cg.get_variable(config[CONF_NILAN_CTS600_ID])
+                cg.add(hub.set_precise_register(arg, config[key][CONF_REGISTER]))

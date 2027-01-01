@@ -581,6 +581,12 @@ static int32_t nearest_candidate(uint8_t low, int32_t reference) {
   return low + k * WRAP;
 }
 
+void NilanCTS600::set_precise_register(const std::string &name, uint8_t reg) {
+  int n = name.size() >= 2 && name[0] == 'T' ? std::atoi(name.c_str() + 1) : 0;
+  if (n >= 1 && n <= 16 && reg >= 1 && reg <= 16)
+    this->precise_reg_[n - 1] = reg;
+}
+
 void NilanCTS600::want_precise(const std::string &name) {
   if (name.size() < 2 || name[0] != 'T')
     return;
@@ -597,11 +603,15 @@ float NilanCTS600::precise_temperature(const std::string &name) const {
 }
 
 void NilanCTS600::handle_sensor_registers_(const uint8_t *data, uint8_t bytes) {
-  for (int i = 0; i < 16 && 2 * i + 1 < bytes; i++) {
+  for (int i = 0; i < 16; i++) {
     const uint16_t bit = 1u << i;
     if (!(this->precise_wanted_ & bit))
       continue;
-    const uint8_t hi = data[2 * i], lo = data[2 * i + 1];
+    // Probe T(i+1) is read from its own register, or from the one set with `register:`.
+    const int src = this->precise_reg_[i] ? this->precise_reg_[i] - 1 : i;
+    if (2 * src + 1 >= bytes)
+      continue;
+    const uint8_t hi = data[2 * src], lo = data[2 * src + 1];
     // A register the controller does not fill reads 0x0000. Its low byte alone would "anchor" to
     // the multiple of 2.56 nearest the menu value (e.g. 20.48), so wait for a non-zero word first.
     if (!(this->precise_live_ & bit)) {

@@ -64,6 +64,9 @@ class NilanCTS600 : public Component, public uart::UARTDevice {
   void set_precise_interval(uint32_t ms) { this->precise_interval_ = ms; }
   // Called by the sensor platform for each precise temperature it publishes ("T2" etc.).
   void want_precise(const std::string &name);
+  // Read probe `name` ("T2") from input register `reg` (1-16, T-numbering) instead of its own;
+  // it stays anchored on `name`'s SHOW DATA value. For units where the probe sits on another input.
+  void set_precise_register(const std::string &name, uint8_t reg);
   void set_force_english(bool b) { this->force_english_ = b; }
   void set_manual_timeout(uint32_t ms) { this->manual_timeout_ = ms; }
   // Listen only: never transmit; decode the original panel's traffic instead.
@@ -212,6 +215,7 @@ class NilanCTS600 : public Component, public uart::UARTDevice {
   uint16_t precise_valid_{0};
   uint16_t precise_live_{0};  // registers that have held a non-zero word: an empty one is never published
   std::array<int32_t, 16> precise_{};  // hundredths of a degree
+  std::array<uint8_t, 16> precise_reg_{};  // source register per probe, 1-16; 0 = its own
   void handle_sensor_registers_(const uint8_t *data, uint8_t bytes);
   uint32_t manual_timeout_{30000};
   bool force_english_{true};

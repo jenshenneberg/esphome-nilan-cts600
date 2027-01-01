@@ -203,7 +203,8 @@ struct SimController : esphome::uart::Bus {
   }
   uint16_t t15_ad = 0;
   // Matches the SHOW DATA values T1 4, T2 19, T5 -3.
-  int32_t precise[16] = {412, 1937, 0, 0, -287};
+  // Register 7 holds 21.37 for the EXHAUST T4 item, whose own register is empty.
+  int32_t precise[16] = {412, 1937, 0, 0, -287, 0, 2137};
 };
 
 static void run(NilanCTS600 &n, int ms) {
@@ -249,6 +250,9 @@ static int scenario(bool echo, int drop, bool coil) {
   fails += check(std::isnan(n.precise_temperature("T3")), "precise T3 not wanted, not published");
   fails += check(n.temperature("T4") == 21 && std::isnan(n.precise_temperature("T4")),
                  "precise T4 with an empty register, not published");
+  n.set_precise_register("T4", 7);
+  run(n, 30000);
+  fails += check(std::fabs(n.precise_temperature("T4") - 21.37f) < 0.001f, "precise T4 read from register 7");
   for (int step = 0; step < 6; step++) {  // T1 4.12 -> 5.32, across the 5.12 wrap
     sim.precise[0] += 20;
     run(n, 11000);

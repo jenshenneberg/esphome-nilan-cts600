@@ -10,7 +10,7 @@ An [ESPHome](https://esphome.io) external component that takes the place of the 
 | Reading | Display, mode, fan level, status and the SHOW DATA list (T-probes, fan levels), in Danish and English menus: work on that unit |
 | Setting the fan level and mode | Work on that unit |
 | Menu language | Switching to English works on that unit |
-| Temperatures with decimals | T3, T4, T8 and T15 work on that unit. Its T2 register is empty, so `t2_precise` stays unknown there (see [Temperatures with decimals](#temperatures-with-decimals)) |
+| Temperatures with decimals | Work on that unit, to 0.01 °C: T3, T4, T8, T15, and the supply air T2 read from register T7 (`register: 7`, see [Temperatures with decimals](#temperatures-with-decimals)) |
 | Setpoint, on/off | Pass the PC simulator; not yet tried on hardware |
 | Other CTS600 units | Not tried yet. A Comfort 300 EC is next. Reports and issues are welcome |
 
@@ -97,7 +97,7 @@ switch:
 | `response_timeout` | 200ms | |
 | `scan_interval` | 60s | How often the SHOW DATA list is read (view only) |
 | `precise_interval` | 10s | How often the sensor registers are read for the `tN_precise` sensors |
-| `sensor_probe_interval` | 0s (off) | Experimental: log the 16 raw sensor registers this often |
+| `sensor_probe_interval` | 0s (off) | Log the 16 raw sensor registers at INFO level, to find which registers hold data (see `register` below). While any `tN_precise` sensor is used, every read is logged (every `precise_interval`) |
 | `force_english` | true | Switch the menu language to English at start-up (refused in read only) |
 | `manual_timeout` | 30s | Pause after a raw key press before the macros resume |
 | `listen_only`, `read_only` | false | Start values when the switches below are not used |
@@ -112,7 +112,7 @@ All take `platform: nilan_cts600`, and each key takes the usual entity options (
 | `switch` | `listen_only`, `read_only` (both `restore_mode: RESTORE_DEFAULT_ON`) |
 | `select` | `mode`: `Auto`, `Cooling`, `Heating` (read from the top display; set through the mode menu) |
 | `number` | `fan_level` (1–4), `setpoint` (5–30 °C, read once a minute) |
-| `sensor` | `display_temperature`, `t1` … `t16` (probes from the SHOW DATA list; which ones exist depends on the unit), `t1_precise` … `t16_precise` (the same probes with two decimals, see below), `supply_fan_level`, `extract_fan_level`, `panel_room_temperature` and `panel_key_presses` (listen only), `bus_frames`, `bus_crc_errors` |
+| `sensor` | `display_temperature`, `t1` … `t16` (probes from the SHOW DATA list; which ones exist depends on the unit), `t1_precise` … `t16_precise` (the same probes with two decimals; option `register: 1`–`16` reads another input register, see below), `supply_fan_level`, `extract_fan_level`, `panel_room_temperature` and `panel_key_presses` (listen only), `bus_frames`, `bus_crc_errors` |
 | `text_sensor` | `display` (rows joined by ` / `; its history shows every screen), `mode` (the raw word, also `OFF`), `status` (what the unit is doing in plain words: `Heat recovery` = bypass closed, `Cooling (bypass open)`; the raw word stays in `data`), `data` (the whole SHOW DATA list as one text), `led`, `controller` |
 | `binary_sensor` | `online`, `bypass_open` (from the panel LED: steady = bypass damper open) |
 | `button` | `set_menu_english`, `scan_data` |
@@ -125,7 +125,33 @@ In lambdas the hub (`id(nilan)`) also offers `flow()`, `set_flow(level)`, `set_t
 
 SHOW DATA gives whole degrees. The `tN_precise` sensors read the controller's input registers instead (function 0x04, registers 0–15 = T1–T16, hundredths of a degree), as found by [jasuomi/cts600](https://github.com/jasuomi/cts600). The controller sends only the low byte of each value, which fixes it only to one of a series 2.56 °C apart. The component picks the candidate within 0.6 °C of the whole-degree SHOW DATA value, then follows the nearest candidate to the previous reading, and anchors again if it drifts more than 1.5 °C from the menu value. So a `tN_precise` sensor needs its probe in SHOW DATA, and stays unknown until the first scan. Not every probe has a register: a register the controller doesn't fill reads 0x0000, and its sensor stays unknown until the register holds a non-zero word. Before that rule, such a register showed the multiple of 2.56 nearest the menu value (20.48 for a supply air of 21 °C).
 
-Checked on a Comfort 300 (controller sw 131), 1 Jan 2027: T3, T4, T8 and T15 follow the menu values smoothly (within ±0.6 °C, as expected next to whole degrees), and T15 matched the value sent to the controller within 0.03 °C. T2's register is empty on that unit; the supply air may be in another register (T7 held a plausible value in one raw read), not confirmed yet. The real resolution is set by the controller's A/D converter, probably about 0.1 °C.
+#### When a probe sits on another register: `register`
+
+On some units the SHOW DATA name and the register don't match. A `tN_precise` sensor then takes `register:` (1–16, in T-numbering), and is read from that register while it stays anchored on the SHOW DATA value of `tN`:
+
+```yaml
+sensor:
+  - platform: nilan_cts600
+    t2:
+      name: "Supply air (T2)"
+    t2_precise:
+      name: "Supply air (T2) precise"
+      register: 7   # this unit has its supply probe on T7
+```
+
+To find out which registers hold data, set `sensor_probe_interval` (e.g. `60s`): every register read is then logged as raw words at INFO level, like `T1=0000 T2=0000 T3=002E … T7=0017 …`. A register that follows a SHOW DATA value over a few hours is the one to use; remove the option again afterwards.
+
+Why the numbers can differ: Nilan's installation manual for the Comfort EC with CTS600 says that once a heating coil is selected in the service menu, **T7 is the supply probe** (in the supply duct, ½–1 m after the unit) and T2 is dropped ("Efter tilvalg af en varmeflade er T7 indblæsningsføler", "T2 annulleres når elvarmefladen vælges i servicemenuen"). The CTS602 register list in [jascdk/Nilan_Homeassistant](https://github.com/jascdk/Nilan_Homeassistant) also calls T7 "Inlet".
+
+#### Results on a Comfort 300 (controller `6551720001`, sw 1.31 / 0.92, no heating coil fitted), 1 Jan 2027
+
+- Registers with data: T3, T4, T7, T8, T10 and T15. The high byte is always 0.
+- **T2's register is empty** (always `0000`), although SHOW DATA lists "INLET T2". **T7 holds the supply air:** it rose from 20.71 to 20.76 °C while SHOW DATA showed T2 = 21. On this unit, use `t2_precise` with `register: 7`.
+- T10 reads the same word on every read (24.00 °C); what it is, is not known.
+- T3, T4 and T8 change in steps of 0.01 °C (most changes 0.01–0.03 °C between reads 15 s apart), so the registers carry real hundredths; the noise is a few hundredths. They follow the whole-degree values within ±0.6 °C, as expected next to rounded values, with no jumps over a full day.
+- T15 is the value the component sends to the controller (`t15_sensor`), so it has the resolution of that source; it matched within 0.03 °C.
+
+Other units (heat-pump models, other software versions) may use other registers: [jasuomi/cts600](https://github.com/jasuomi/cts600) has its supply probe on T14. Reports are welcome.
 
 ## Protocol in short
 
