@@ -21,6 +21,7 @@ CONF_RESPONSE_TIMEOUT = "response_timeout"
 CONF_SCAN_INTERVAL = "scan_interval"
 CONF_T15_SENSOR = "t15_sensor"
 CONF_T15_INTERVAL = "t15_interval"
+CONF_SENSOR_PROBE_INTERVAL = "sensor_probe_interval"
 CONF_FORCE_ENGLISH = "force_english"
 CONF_MANUAL_TIMEOUT = "manual_timeout"
 CONF_LISTEN_ONLY = "listen_only"
@@ -54,6 +55,10 @@ CONFIG_SCHEMA = (
             cv.Optional(CONF_T15_SENSOR): cv.use_id(sensor.Sensor),
             cv.Optional(
                 CONF_T15_INTERVAL, default="60s"
+            ): cv.positive_time_period_milliseconds,
+            # Experimental: read the raw sensor registers (FC4 0x0000-0x000F) and log them.
+            cv.Optional(
+                CONF_SENSOR_PROBE_INTERVAL, default="0s"
             ): cv.positive_time_period_milliseconds,
             cv.Optional(CONF_FORCE_ENGLISH, default=True): cv.boolean,
             cv.Optional(
@@ -96,6 +101,7 @@ async def to_code(config):
     cg.add(var.set_response_timeout(config[CONF_RESPONSE_TIMEOUT]))
     cg.add(var.set_scan_interval(config[CONF_SCAN_INTERVAL]))
     cg.add(var.set_t15_interval(config[CONF_T15_INTERVAL]))
+    cg.add(var.set_sensor_probe_interval(config[CONF_SENSOR_PROBE_INTERVAL]))
     cg.add(var.set_force_english(config[CONF_FORCE_ENGLISH]))
     cg.add(var.set_manual_timeout(config[CONF_MANUAL_TIMEOUT]))
     cg.add(var.set_listen_only(config[CONF_LISTEN_ONLY]))

@@ -57,6 +57,9 @@ class NilanCTS600 : public Component, public uart::UARTDevice {
   void set_response_timeout(uint32_t ms) { this->response_timeout_ = ms; }
   void set_scan_interval(uint32_t ms) { this->scan_interval_ = ms; }
   void set_t15_interval(uint32_t ms) { this->t15_interval_ = ms; }
+  // Experimental: read input registers 0x0000-0x000F (T1..T16, hundredths of a degree) this
+  // often and log the raw words. 0 = off.
+  void set_sensor_probe_interval(uint32_t ms) { this->sensor_probe_interval_ = ms; }
   void set_force_english(bool b) { this->force_english_ = b; }
   void set_manual_timeout(uint32_t ms) { this->manual_timeout_ = ms; }
   // Listen only: never transmit; decode the original panel's traffic instead.
@@ -196,6 +199,8 @@ class NilanCTS600 : public Component, public uart::UARTDevice {
   uint32_t response_timeout_{150};
   uint32_t scan_interval_{60000};
   uint32_t t15_interval_{60000};
+  uint32_t sensor_probe_interval_{0};
+  uint32_t last_sensor_probe_{0};
   uint32_t manual_timeout_{30000};
   bool force_english_{true};
   bool english_explicit_{false};

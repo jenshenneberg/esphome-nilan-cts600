@@ -3,6 +3,7 @@
 #include <cinttypes>
 #include <cmath>
 #include <algorithm>
+#include <cstdio>
 #include <cstdlib>
 #include <memory>
 
@@ -179,6 +180,13 @@ void NilanCTS600::loop() {
     return;
   }
 
+  // 6b. Experimental: raw sensor registers (FC4, T1..T16), only logged for now.
+  if (this->sensor_probe_interval_ != 0 && now - this->last_sensor_probe_ >= this->sensor_probe_interval_) {
+    this->req_.push_back(Request{FC_READ_INPUT, 0x0000, {16}});
+    this->last_sensor_probe_ = now;
+    return;
+  }
+
   // 7. Running macro.
   if (!this->steps_.empty()) {
     this->run_step_();
@@ -295,8 +303,24 @@ void NilanCTS600::handle_frame_(const std::vector<uint8_t> &f) {
                this->sw_version_, this->protocol_version_, this->rows_, this->cols_);
       break;
     }
-    case FC_READ_HOLDING:
     case FC_READ_INPUT:
+      if (this->sensor_probe_interval_ != 0) {
+        // Raw words, register n = T(n+1). Hundredths of a degree; some controllers send
+        // only the low byte (high byte 0), see jasuomi/cts600.
+        const uint8_t n = f[2];
+        std::string s;
+        char buf[24];
+        for (uint8_t i = 0; i + 1 < n; i += 2) {
+          uint16_t w = (f[3 + i] << 8) | f[4 + i];
+          snprintf(buf, sizeof(buf), "%sT%u=%04X", i ? " " : "", i / 2 + 1, w);
+          s += buf;
+        }
+        ESP_LOGI(TAG, "Sensor registers (%u bytes): %s", n, s.c_str());
+        break;
+      }
+      ESP_LOGV(TAG, "Read response, %u bytes", f[2]);
+      break;
+    case FC_READ_HOLDING:
       ESP_LOGV(TAG, "Read response, %u bytes", f[2]);
       break;
     case FC_PRESET_SINGLE: {
